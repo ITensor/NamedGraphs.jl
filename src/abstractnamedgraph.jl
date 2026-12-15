@@ -281,7 +281,12 @@ It can be iterated, so it works in a `for` loop and with `collect`. `length`
 gives the number of edges and `eltype` gives the edge type of the graph,
 generally `NamedEdge{V}` for a graph with vertex type `V`. Membership testing
 with `in` matches `has_edge`, so on an undirected graph an edge and its reverse
-are both members even though iteration yields each edge once.
+are both members even though iteration yields each edge once. Comparisons
+follow the same rule, treating the output as the set of edges of the graph, so
+on an undirected graph orientation and repeated edges don't matter: `==`
+compares two outputs of `edges`, and `issetequal` and `issubset` also compare
+against a collection of edges such as a `Vector` or `Set`. Like a `Set`, the
+output is never `==` to a `Vector`, so use `issetequal` for that.
 
 The iteration order is an implementation detail of how the graph stores its
 edges and is not part of the interface.
@@ -1320,6 +1325,21 @@ function Base.:(==)(g1::AbstractNamedGraph, g2::AbstractNamedGraph)
         issetequal(outneighbors(g1, v), outneighbors(g2, v)) || return false
     end
     return true
+end
+
+# Consistent with `==`: commutative sums over the vertices and over the in- and
+# out-neighbors of each vertex, so vertex and edge order don't matter. The graph
+# type and directedness are left out because `==` can hold across them: an
+# undirected edge equals a pair of opposite directed edges. This also covers
+# partitioned graphs, whose `==` is stricter than this one.
+function Base.hash(graph::AbstractNamedGraph, h::UInt)
+    vertices_hash = zero(UInt)
+    for v in vertices(graph)
+        inneighbors_hash = sum(hash, inneighbors(graph, v); init = zero(UInt))
+        outneighbors_hash = sum(hash, outneighbors(graph, v); init = zero(UInt))
+        vertices_hash += hash(v, hash(inneighbors_hash, hash(outneighbors_hash)))
+    end
+    return hash(vertices_hash, hash(:AbstractNamedGraph, h))
 end
 
 function Graphs.induced_subgraph(graph::AbstractNamedGraph, subvertices)

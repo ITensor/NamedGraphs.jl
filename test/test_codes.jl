@@ -1,8 +1,8 @@
-using Dictionaries: AbstractDictionary, AbstractIndices, Dictionary
+using Dictionaries: AbstractDictionary, AbstractIndices, Dictionary, Indices
 using Graphs: AbstractEdgeIter, add_edge!, add_vertex!, eccentricity, edges, has_edge,
     has_vertex, ne, neighbors, nv, path_graph, rem_vertex!, vertices, weights
-using NamedGraphs: NamedGraphs, NamedEdge, NamedGraph, NamedGridGraph, decoded_edge,
-    decoded_vertex, encoded_edge, encoded_graph, encoded_vertex
+using NamedGraphs: NamedGraphs, NamedDiGraph, NamedEdge, NamedGraph, NamedGridGraph,
+    decoded_edge, decoded_vertex, encoded_edge, encoded_graph, encoded_vertex
 using Test: @test, @test_throws, @testset
 
 @testset "Vertex codes" begin
@@ -94,6 +94,114 @@ using Test: @test, @test_throws, @testset
         @test issetequal(collect(es), [NamedEdge("a" => "b"), NamedEdge("b" => "c")])
         @test es == edges(NamedGraph(path_graph(3), ["a", "b", "c"]))
         @test es != edges(NamedGraph(path_graph(3), ["a", "c", "b"]))
+    end
+    @testset "edges compare as edge sets" begin
+        g = NamedGraph(path_graph(3), ["a", "b", "c"])
+        # Same graph, with the vertices in a different order.
+        h = NamedGraph(["c", "b", "a"])
+        add_edge!(h, "c" => "b")
+        add_edge!(h, "b" => "a")
+        other = NamedGraph(path_graph(3), ["a", "c", "b"])
+        sub = NamedGraph(["a", "b", "c"])
+        add_edge!(sub, "b" => "a")
+        # Reversed orientations, duplicates, and both orientations of one edge.
+        plains = (
+            NamedEdge.(["b" => "a", "c" => "b"]),
+            NamedEdge.(["a" => "b", "b" => "a", "c" => "b", "b" => "c", "a" => "b"]),
+            Set(NamedEdge.(["b" => "a", "b" => "c"])),
+            Set(NamedEdge.(["a" => "b", "b" => "a", "c" => "b", "b" => "c"])),
+            Indices(NamedEdge.(["a" => "b", "c" => "b"])),
+        )
+        for x in plains
+            # Like a `Set`, the edge iterator is never `==` to a plain collection.
+            @test edges(g) != x
+            @test x != edges(g)
+            @test issetequal(edges(g), x)
+            @test issetequal(x, edges(g))
+            @test edges(g) ⊆ x
+            @test x ⊆ edges(g)
+            @test !issetequal(edges(other), x)
+            @test !issetequal(x, edges(other))
+        end
+        @test edges(g) == edges(h)
+        @test issetequal(edges(g), edges(h))
+        @test issetequal(edges(h), edges(g))
+        @test edges(g) ⊆ edges(h)
+        @test !issetequal(edges(g), edges(other))
+        @test edges(sub) ⊆ edges(g)
+        @test !(edges(g) ⊆ edges(sub))
+        @test edges(sub) != edges(g)
+        # Duplicates of one edge can't stand in for a missing edge.
+        dups = NamedEdge.(["a" => "b", "b" => "a"])
+        @test !issetequal(edges(g), dups)
+        @test !issetequal(dups, edges(g))
+        @test dups ⊆ edges(g)
+        @test !(edges(g) ⊆ dups)
+        # An edge that is not in the graph, including one with a vertex outside it.
+        @test !issetequal(edges(g), NamedEdge.(["a" => "b", "b" => "c", "a" => "c"]))
+        @test !issetequal(edges(g), NamedEdge.(["a" => "b", "b" => "c", "a" => "z"]))
+        @test !(NamedEdge.(["a" => "z"]) ⊆ edges(g))
+        @test issetequal(edges(NamedGraph(path_graph(3))), [2 => 1, 2 => 3])
+        # Large enough that Base's generic `issubset` would convert to a `Set`.
+        gl = NamedGraph(path_graph(100))
+        es_reversed = reverse.(collect(edges(gl)))
+        @test es_reversed ⊆ edges(gl)
+        @test Set(es_reversed) ⊆ edges(gl)
+        @test edges(gl) ⊆ es_reversed
+        @test issetequal(Set(es_reversed), edges(gl))
+        @test issetequal(
+            edges(NamedGraph(path_graph(3))), NamedEdge.([2.0 => 1.0, 2.0 => 3.0])
+        )
+    end
+    @testset "hash of edges is consistent with ==" begin
+        g = NamedGraph(path_graph(3), ["a", "b", "c"])
+        h = NamedGraph(["c", "b", "a"])
+        add_edge!(h, "c" => "b")
+        add_edge!(h, "b" => "a")
+        @test edges(g) == edges(h)
+        @test hash(edges(g)) == hash(edges(h))
+        dg = NamedDiGraph(["c", "b", "a"])
+        add_edge!(dg, "b" => "c")
+        add_edge!(dg, "a" => "b")
+        dh = NamedDiGraph(["a", "b", "c"])
+        add_edge!(dh, "a" => "b")
+        add_edge!(dh, "b" => "c")
+        @test edges(dg) == edges(dh)
+        @test hash(edges(dg)) == hash(edges(dh))
+        # Empty edge sets are equal across directedness.
+        @test edges(NamedDiGraph(["a"])) == edges(NamedGraph(["b"]))
+        @test hash(edges(NamedDiGraph(["a"]))) == hash(edges(NamedGraph(["b"])))
+        # Unequal edge sets, which are expected but not guaranteed to hash differently.
+        reversed = NamedDiGraph(["a", "b", "c"])
+        add_edge!(reversed, "b" => "a")
+        add_edge!(reversed, "c" => "b")
+        @test hash(edges(reversed)) != hash(edges(dh))
+        other = NamedGraph(path_graph(3), ["a", "c", "b"])
+        @test hash(edges(other)) != hash(edges(g))
+    end
+    @testset "edges of a directed graph compare with orientation" begin
+        g = NamedDiGraph(["a", "b", "c"])
+        add_edge!(g, "a" => "b")
+        add_edge!(g, "b" => "c")
+        h = NamedDiGraph(["c", "b", "a"])
+        add_edge!(h, "b" => "c")
+        add_edge!(h, "a" => "b")
+        reversed = NamedDiGraph(["a", "b", "c"])
+        add_edge!(reversed, "b" => "a")
+        add_edge!(reversed, "c" => "b")
+        @test edges(g) == edges(h)
+        @test edges(g) != edges(reversed)
+        @test !issetequal(edges(reversed), edges(g))
+        @test issetequal(edges(g), NamedEdge.(["b" => "c", "a" => "b", "a" => "b"]))
+        @test !issetequal(NamedEdge.(["b" => "a", "c" => "b"]), edges(g))
+        @test !(NamedEdge.(["b" => "a"]) ⊆ edges(g))
+        @test !(edges(g) ⊆ NamedEdge.(["b" => "a", "c" => "b"]))
+        # Directed and undirected edge sets are equal only when both are empty.
+        u = NamedGraph(path_graph(3), ["a", "b", "c"])
+        @test edges(g) != edges(u)
+        @test edges(u) != edges(g)
+        @test !(edges(g) ⊆ edges(u))
+        @test edges(NamedDiGraph(["a"])) == edges(NamedGraph(["a"]))
     end
     @testset "Graph types without a stored coded graph" begin
         g = NamedGridGraph((2, 2))

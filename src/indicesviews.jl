@@ -1,6 +1,7 @@
+using DataStructures: SortedSet
 using Dictionaries: Dictionaries, AbstractDictionary, AbstractIndices
-using Graphs: AbstractEdge, AbstractEdgeIter, AbstractGraph, Edge, edges, edgetype,
-    has_edge, has_vertex, ne, nv
+using Graphs: AbstractEdge, AbstractEdgeIter, AbstractGraph, Edge, dst, edges, edgetype,
+    has_edge, has_vertex, is_directed, ne, nv, src
 
 # Read-only view of the vertices of a graph as a set (an `AbstractIndices`),
 # iterating in code order and testing membership through `has_vertex`.
@@ -60,12 +61,68 @@ function Base.iterate(es::NamedEdgeIter, state...)
 end
 Base.in(edge, es::NamedEdgeIter) = has_edge(es.graph, edge)
 
-# Edge-set equality through `has_edge`. Codes are not comparable across
-# graphs, so this compares the named edges rather than the encoded graphs.
-function Base.:(==)(es1::NamedEdgeIter, es2::NamedEdgeIter)
-    length(es1) == length(es2) || return false
-    return all(e -> e in es2, es1)
+# Whether two edge collections, at least one of them `edges(graph)`, hold the same
+# edges as sets, ignoring order and repeats. Used by `==` between two edge
+# iterators and by `issetequal` against any supported collection. There is no `==`
+# against plain collections: `isequal` falls back to `==`, and no hash of
+# `edges(graph)` could match the order-dependent hash of every equal `Vector`. Directedness comes from the graph and
+# membership is decided by `has_edge`, matching `in`, so orientation is ignored on
+# an undirected graph. Checking containment both ways (rather than comparing
+# counts) keeps duplicates, or both orientations of one edge, on a plain side from
+# padding the count or causing a false mismatch.
+function edges_equal(es1::NamedEdgeIter, es2::NamedEdgeIter)
+    return length(es1) == length(es2) && edges_issubset(es1, es2)
 end
+function edges_equal(es1::NamedEdgeIter, edges2)
+    return edges_issubset(edges2, es1) && edges_issubset(es1, edges2)
+end
+edges_equal(edges1, es2::NamedEdgeIter) = edges_equal(es2, edges1)
+
+# Whether every edge of `edges1` is in `edges2`, with the rules of `edges_equal`.
+# Codes are not comparable across graphs, so two edge iterators are compared
+# through their named edges rather than their encoded graphs.
+function edges_issubset(es1::NamedEdgeIter, es2::NamedEdgeIter)
+    # The edge sets of a directed and an undirected graph are different kinds of
+    # sets, so only the empty set is contained in (or equal to) one of the other
+    # kind. Graphs.jl's `==` on two `SimpleEdgeIter`s ends up the same way for
+    # graphs without self-loops, since it compares adjacency lists.
+    is_directed(es1.graph) == is_directed(es2.graph) || return isempty(es1)
+    return all(in(es2), es1)
+end
+edges_issubset(edges1, es2::NamedEdgeIter) = all(in(es2), edges1)
+function edges_issubset(es1::NamedEdgeIter, edges2)
+    # Keeping only members of `es1` makes the conversion to its edge type safe.
+    edges2_set = Set(eltype(es1)(e) for e in edges2 if e in es1)
+    directed = is_directed(es1.graph)
+    return all(e -> e in edges2_set || (!directed && reverse(e) in edges2_set), es1)
+end
+
+Base.:(==)(es1::NamedEdgeIter, es2::NamedEdgeIter) = edges_equal(es1, es2)
+# Consistent with `==` between edge iterators: a commutative sum over the edges,
+# each hashed without its orientation on an undirected graph. Directedness is left
+# out so that the empty edge sets of a directed and an undirected graph, which are
+# equal, hash equally.
+function Base.hash(es::NamedEdgeIter, h::UInt)
+    directed = is_directed(es.graph)
+    edges_hash = zero(UInt)
+    for e in es
+        src_hash, dst_hash = hash(src(e)), hash(dst(e))
+        edges_hash += hash(directed ? (src_hash, dst_hash) : minmax(src_hash, dst_hash))
+    end
+    return hash(edges_hash, hash(:NamedEdgeIter, h))
+end
+Base.issetequal(es1::NamedEdgeIter, es2::NamedEdgeIter) = edges_equal(es1, es2)
+Base.issubset(es1::NamedEdgeIter, es2::NamedEdgeIter) = edges_issubset(es1, es2)
+for T in (:AbstractVector, :AbstractSet, :AbstractIndices)
+    @eval begin
+        Base.issetequal(es1::NamedEdgeIter, edges2::$T) = edges_equal(es1, edges2)
+        Base.issetequal(edges1::$T, es2::NamedEdgeIter) = edges_equal(edges1, es2)
+        Base.issubset(es1::NamedEdgeIter, edges2::$T) = edges_issubset(es1, edges2)
+        Base.issubset(edges1::$T, es2::NamedEdgeIter) = edges_issubset(edges1, es2)
+    end
+end
+# Resolves the ambiguity with DataStructures' `issubset(::Any, ::SortedSet)`.
+Base.issubset(es1::NamedEdgeIter, edges2::SortedSet) = edges_issubset(es1, edges2)
 Base.show(io::IO, es::NamedEdgeIter) = show(io, collect(es))
 
 # Lazy iterator over both directions of each edge of an undirected named graph.

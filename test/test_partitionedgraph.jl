@@ -36,6 +36,8 @@ using Test: @test, @test_throws, @testset
     @test nv(QuotientView(pg)) == nx
     pg_c = copy(pg)
     @test pg_c == pg
+    @test hash(pg_c) == hash(pg)
+    @test hash(QuotientView(pg_c)) == hash(QuotientView(pg))
 
     #PartionsGraphView test
     pgv = QuotientView(pg)
