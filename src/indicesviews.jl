@@ -1,7 +1,7 @@
 using DataStructures: SortedSet
 using Dictionaries: Dictionaries, AbstractDictionary, AbstractIndices
-using Graphs: AbstractEdge, AbstractEdgeIter, AbstractGraph, Edge, edges, edgetype,
-    has_edge, has_vertex, is_directed, ne, nv
+using Graphs: AbstractEdge, AbstractEdgeIter, AbstractGraph, Edge, dst, edges, edgetype,
+    has_edge, has_vertex, is_directed, ne, nv, src
 
 # Read-only view of the vertices of a graph as a set (an `AbstractIndices`),
 # iterating in code order and testing membership through `has_vertex`.
@@ -62,7 +62,10 @@ end
 Base.in(edge, es::NamedEdgeIter) = has_edge(es.graph, edge)
 
 # Whether two edge collections, at least one of them `edges(graph)`, hold the same
-# edges as sets, ignoring order and repeats. Directedness comes from the graph and
+# edges as sets, ignoring order and repeats. Used by `==` between two edge
+# iterators and by `issetequal` against any supported collection. There is no `==`
+# against plain collections: `isequal` falls back to `==`, and no hash of
+# `edges(graph)` could match the order-dependent hash of every equal `Vector`. Directedness comes from the graph and
 # membership is decided by `has_edge`, matching `in`, so orientation is ignored on
 # an undirected graph. Checking containment both ways (rather than comparing
 # counts) keeps duplicates, or both orientations of one edge, on a plain side from
@@ -95,12 +98,23 @@ function edges_issubset(es1::NamedEdgeIter, edges2)
 end
 
 Base.:(==)(es1::NamedEdgeIter, es2::NamedEdgeIter) = edges_equal(es1, es2)
+# Consistent with `==` between edge iterators: a commutative sum over the edges,
+# each hashed without its orientation on an undirected graph. Directedness is left
+# out so that the empty edge sets of a directed and an undirected graph, which are
+# equal, hash equally.
+function Base.hash(es::NamedEdgeIter, h::UInt)
+    directed = is_directed(es.graph)
+    edges_hash = zero(UInt)
+    for e in es
+        src_hash, dst_hash = hash(src(e)), hash(dst(e))
+        edges_hash += hash(directed ? (src_hash, dst_hash) : minmax(src_hash, dst_hash))
+    end
+    return hash(edges_hash, hash(:NamedEdgeIter, h))
+end
 Base.issetequal(es1::NamedEdgeIter, es2::NamedEdgeIter) = edges_equal(es1, es2)
 Base.issubset(es1::NamedEdgeIter, es2::NamedEdgeIter) = edges_issubset(es1, es2)
 for T in (:AbstractVector, :AbstractSet, :AbstractIndices)
     @eval begin
-        Base.:(==)(es1::NamedEdgeIter, edges2::$T) = edges_equal(es1, edges2)
-        Base.:(==)(edges1::$T, es2::NamedEdgeIter) = edges_equal(edges1, es2)
         Base.issetequal(es1::NamedEdgeIter, edges2::$T) = edges_equal(es1, edges2)
         Base.issetequal(edges1::$T, es2::NamedEdgeIter) = edges_equal(edges1, es2)
         Base.issubset(es1::NamedEdgeIter, edges2::$T) = edges_issubset(es1, edges2)

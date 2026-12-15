@@ -283,6 +283,37 @@ end
         @test reverse(reverse(g)) == g
         @test reverse!(reverse!(copy(g))) == g
     end
+    @testset "hash is consistent with ==" begin
+        g = NamedGraph(["a", "b", "c"])
+        add_edge!(g, "a" => "b")
+        add_edge!(g, "b" => "c")
+        # Different vertex order and edge insertion order and orientation.
+        h = NamedGraph(["c", "a", "b"])
+        add_edge!(h, "c" => "b")
+        add_edge!(h, "b" => "a")
+        @test g == h
+        @test hash(g) == hash(h)
+        @test length(Set([g, h])) == 1
+        # An undirected edge equals a pair of opposite directed edges.
+        dg = NamedDiGraph(["b", "c", "a"])
+        for e in ["a" => "b", "b" => "a", "b" => "c", "c" => "b"]
+            add_edge!(dg, e)
+        end
+        @test dg == g
+        @test hash(dg) == hash(g)
+        # Unequal graphs, which are expected but not guaranteed to hash differently.
+        other = NamedGraph(["a", "b", "c"])
+        add_edge!(other, "a" => "c")
+        add_edge!(other, "b" => "c")
+        @test other != g
+        @test hash(other) != hash(g)
+        dg_one_way = NamedDiGraph(["a", "b", "c"])
+        add_edge!(dg_one_way, "a" => "b")
+        add_edge!(dg_one_way, "b" => "c")
+        @test dg_one_way != g
+        @test hash(dg_one_way) != hash(g)
+        @test hash(NamedGraph(["a", "b"])) != hash(NamedGraph(["a", "c"]))
+    end
     @testset "BFS traversal" begin
         g = named_grid((3, 3))
         t = bfs_tree(g, (1, 1))

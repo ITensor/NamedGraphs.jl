@@ -113,14 +113,13 @@ using Test: @test, @test_throws, @testset
             Indices(NamedEdge.(["a" => "b", "c" => "b"])),
         )
         for x in plains
-            @test edges(g) == x
-            @test x == edges(g)
+            # Like a `Set`, the edge iterator is never `==` to a plain collection.
+            @test edges(g) != x
+            @test x != edges(g)
             @test issetequal(edges(g), x)
             @test issetequal(x, edges(g))
             @test edges(g) ⊆ x
             @test x ⊆ edges(g)
-            @test edges(other) != x
-            @test x != edges(other)
             @test !issetequal(edges(other), x)
             @test !issetequal(x, edges(other))
         end
@@ -134,15 +133,15 @@ using Test: @test, @test_throws, @testset
         @test edges(sub) != edges(g)
         # Duplicates of one edge can't stand in for a missing edge.
         dups = NamedEdge.(["a" => "b", "b" => "a"])
-        @test edges(g) != dups
+        @test !issetequal(edges(g), dups)
         @test !issetequal(dups, edges(g))
         @test dups ⊆ edges(g)
         @test !(edges(g) ⊆ dups)
         # An edge that is not in the graph, including one with a vertex outside it.
-        @test edges(g) != NamedEdge.(["a" => "b", "b" => "c", "a" => "c"])
-        @test edges(g) != NamedEdge.(["a" => "b", "b" => "c", "a" => "z"])
+        @test !issetequal(edges(g), NamedEdge.(["a" => "b", "b" => "c", "a" => "c"]))
+        @test !issetequal(edges(g), NamedEdge.(["a" => "b", "b" => "c", "a" => "z"]))
         @test !(NamedEdge.(["a" => "z"]) ⊆ edges(g))
-        @test edges(NamedGraph(path_graph(3))) == [2 => 1, 2 => 3]
+        @test issetequal(edges(NamedGraph(path_graph(3))), [2 => 1, 2 => 3])
         # Large enough that Base's generic `issubset` would convert to a `Set`.
         gl = NamedGraph(path_graph(100))
         es_reversed = reverse.(collect(edges(gl)))
@@ -150,7 +149,35 @@ using Test: @test, @test_throws, @testset
         @test Set(es_reversed) ⊆ edges(gl)
         @test edges(gl) ⊆ es_reversed
         @test issetequal(Set(es_reversed), edges(gl))
-        @test edges(NamedGraph(path_graph(3))) == NamedEdge.([2.0 => 1.0, 2.0 => 3.0])
+        @test issetequal(
+            edges(NamedGraph(path_graph(3))), NamedEdge.([2.0 => 1.0, 2.0 => 3.0])
+        )
+    end
+    @testset "hash of edges is consistent with ==" begin
+        g = NamedGraph(path_graph(3), ["a", "b", "c"])
+        h = NamedGraph(["c", "b", "a"])
+        add_edge!(h, "c" => "b")
+        add_edge!(h, "b" => "a")
+        @test edges(g) == edges(h)
+        @test hash(edges(g)) == hash(edges(h))
+        dg = NamedDiGraph(["c", "b", "a"])
+        add_edge!(dg, "b" => "c")
+        add_edge!(dg, "a" => "b")
+        dh = NamedDiGraph(["a", "b", "c"])
+        add_edge!(dh, "a" => "b")
+        add_edge!(dh, "b" => "c")
+        @test edges(dg) == edges(dh)
+        @test hash(edges(dg)) == hash(edges(dh))
+        # Empty edge sets are equal across directedness.
+        @test edges(NamedDiGraph(["a"])) == edges(NamedGraph(["b"]))
+        @test hash(edges(NamedDiGraph(["a"]))) == hash(edges(NamedGraph(["b"])))
+        # Unequal edge sets, which are expected but not guaranteed to hash differently.
+        reversed = NamedDiGraph(["a", "b", "c"])
+        add_edge!(reversed, "b" => "a")
+        add_edge!(reversed, "c" => "b")
+        @test hash(edges(reversed)) != hash(edges(dh))
+        other = NamedGraph(path_graph(3), ["a", "c", "b"])
+        @test hash(edges(other)) != hash(edges(g))
     end
     @testset "edges of a directed graph compare with orientation" begin
         g = NamedDiGraph(["a", "b", "c"])
@@ -165,8 +192,7 @@ using Test: @test, @test_throws, @testset
         @test edges(g) == edges(h)
         @test edges(g) != edges(reversed)
         @test !issetequal(edges(reversed), edges(g))
-        @test edges(g) == NamedEdge.(["b" => "c", "a" => "b", "a" => "b"])
-        @test NamedEdge.(["b" => "a", "c" => "b"]) != edges(g)
+        @test issetequal(edges(g), NamedEdge.(["b" => "c", "a" => "b", "a" => "b"]))
         @test !issetequal(NamedEdge.(["b" => "a", "c" => "b"]), edges(g))
         @test !(NamedEdge.(["b" => "a"]) ⊆ edges(g))
         @test !(edges(g) ⊆ NamedEdge.(["b" => "a", "c" => "b"]))
