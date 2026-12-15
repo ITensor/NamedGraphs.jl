@@ -6,7 +6,14 @@ using SimpleTraits: SimpleTraits, @traitfn, Not
 # and `Graphs.is_ordered`:
 # https://juliagraphs.org/Graphs.jl/v1.7/core_functions/core/#Graphs.is_ordered-Tuple{AbstractEdge}
 
+const ARRANGE_DEPRECATION =
+    "NamedGraphs' edge-arrangement functions (`arrange_edge`, `arranged_edges`, " *
+    "`is_edge_arranged` and `is_arranged`) are deprecated and will be removed in a future " *
+    "release. Look up an undirected edge in either orientation instead, and compare edge " *
+    "sets with `issetequal`."
+
 function is_arranged(x, y)
+    Base.depwarn(ARRANGE_DEPRECATION, :is_arranged)
     if !hasmethod(isless, typeof.((x, y)))
         return is_arranged_by_hash(x, y)
     end
@@ -30,20 +37,25 @@ function is_arranged(t1::Tuple, t2::Tuple)
 end
 
 function is_edge_arranged(e::AbstractEdge)
+    Base.depwarn(ARRANGE_DEPRECATION, :is_edge_arranged)
     return is_arranged(src(e), dst(e))
 end
 @traitfn function is_edge_arranged(g::AbstractGraph::IsDirected, e::AbstractEdge)
+    Base.depwarn(ARRANGE_DEPRECATION, :is_edge_arranged)
     return true
 end
 @traitfn function is_edge_arranged(g::AbstractGraph::(!IsDirected), e::AbstractEdge)
     return is_edge_arranged(e)
 end
 function arrange_edge(e::AbstractEdge)
+    Base.depwarn(ARRANGE_DEPRECATION, :arrange_edge)
     return is_edge_arranged(e) ? e : reverse(e)
 end
 function arrange_edge(g::AbstractGraph, e::AbstractEdge)
+    Base.depwarn(ARRANGE_DEPRECATION, :arrange_edge)
     return is_edge_arranged(g, e) ? e : reverse(e)
 end
 function arranged_edges(g::AbstractGraph)
+    Base.depwarn(ARRANGE_DEPRECATION, :arranged_edges)
     return Iterators.map(e -> arrange_edge(g, e), edges(g))
 end

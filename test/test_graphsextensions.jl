@@ -5,6 +5,7 @@ using Graphs.SimpleGraphs: SimpleDiGraph, SimpleEdge, SimpleGraph, binary_tree,
     cycle_digraph, cycle_graph, grid, path_digraph, path_graph
 using Graphs: AbstractGraph, add_edge!, add_vertex!, dst, edges, edgetype, has_edge,
     inneighbors, is_cyclic, is_directed, ne, nv, outneighbors, rem_edge!, src, vertices
+using Logging: NullLogger, with_logger
 using NamedGraphs: NamedDiGraph, NamedEdge, NamedGraph, TreeGraph, add_edge, add_edges,
     add_edges!, all_edges, arrange_edge, arranged_edges, binary_arborescence, child_edges,
     child_vertices, convert_vertextype, degrees, directed_graph, directed_graph_type,
@@ -17,7 +18,7 @@ using NamedGraphs: NamedDiGraph, NamedEdge, NamedGraph, TreeGraph, add_edge, add
     rem_edges, rem_edges!, rename_vertices, root_vertex, similar_dataless_graph,
     similar_graph, subgraph, tree_graph_node, undirected_graph, undirected_graph_type,
     vertextype, vertices_at_distance, ⊔
-using Test: @test, @test_broken, @test_throws, @testset
+using Test: @test, @test_broken, @test_deprecated, @test_throws, @testset
 
 # TODO: Still need to test:
 # - post_order_dfs_vertices
@@ -563,56 +564,59 @@ using Test: @test, @test_broken, @test_throws, @testset
         [NamedEdge(2, 1), NamedEdge(1, 2)]
     @test forest_cover_edge_sequence(g; root_vertex = (g) -> 2) ==
         [NamedEdge(1, 2), NamedEdge(2, 1)]
-    @testset "arrange" begin
-        @testset "is_arranged, is_edge_arranged" begin
-            for (a, b) in [
-                    (1, 2),
-                    ([1], [2]),
-                    ([1, 2], [2, 1]),
-                    ([1, 2], [2]),
-                    ([2], [2, 1]),
-                    ((1,), (2,)),
-                    ((1, 2), (2, 1)),
-                    ((1, 2), (2,)),
-                    ((2,), (2, 1)),
-                    ("X", 1),
-                    (("X",), (1, 2)),
-                ]
-                @test is_arranged(a, b)
-                @test !is_arranged(b, a)
-                @test is_edge_arranged(NamedEdge(a, b))
-                @test !is_edge_arranged(NamedEdge(b, a))
-                @test arrange_edge(NamedEdge(a, b)) == NamedEdge(a, b)
-                @test arrange_edge(NamedEdge(b, a)) == NamedEdge(a, b)
-                g = NamedGraph()
-                @test is_edge_arranged(g, NamedEdge(a, b))
-                @test !is_edge_arranged(g, NamedEdge(b, a))
-                @test arrange_edge(g, NamedEdge(a, b)) == NamedEdge(a, b)
-                @test arrange_edge(g, NamedEdge(b, a)) == NamedEdge(a, b)
-                dig = NamedDiGraph()
-                @test is_edge_arranged(dig, NamedEdge(a, b))
-                @test is_edge_arranged(dig, NamedEdge(b, a))
-                @test arrange_edge(dig, NamedEdge(a, b)) == NamedEdge(a, b)
-                @test arrange_edge(dig, NamedEdge(b, a)) == NamedEdge(b, a)
+    @testset "arrange (deprecated)" begin
+        @test_deprecated arrange_edge(NamedEdge(2, 1))
+        with_logger(NullLogger()) do
+            @testset "is_arranged, is_edge_arranged" begin
+                for (a, b) in [
+                        (1, 2),
+                        ([1], [2]),
+                        ([1, 2], [2, 1]),
+                        ([1, 2], [2]),
+                        ([2], [2, 1]),
+                        ((1,), (2,)),
+                        ((1, 2), (2, 1)),
+                        ((1, 2), (2,)),
+                        ((2,), (2, 1)),
+                        ("X", 1),
+                        (("X",), (1, 2)),
+                    ]
+                    @test is_arranged(a, b)
+                    @test !is_arranged(b, a)
+                    @test is_edge_arranged(NamedEdge(a, b))
+                    @test !is_edge_arranged(NamedEdge(b, a))
+                    @test arrange_edge(NamedEdge(a, b)) == NamedEdge(a, b)
+                    @test arrange_edge(NamedEdge(b, a)) == NamedEdge(a, b)
+                    g = NamedGraph()
+                    @test is_edge_arranged(g, NamedEdge(a, b))
+                    @test !is_edge_arranged(g, NamedEdge(b, a))
+                    @test arrange_edge(g, NamedEdge(a, b)) == NamedEdge(a, b)
+                    @test arrange_edge(g, NamedEdge(b, a)) == NamedEdge(a, b)
+                    dig = NamedDiGraph()
+                    @test is_edge_arranged(dig, NamedEdge(a, b))
+                    @test is_edge_arranged(dig, NamedEdge(b, a))
+                    @test arrange_edge(dig, NamedEdge(a, b)) == NamedEdge(a, b)
+                    @test arrange_edge(dig, NamedEdge(b, a)) == NamedEdge(b, a)
+                end
+                # Improve test coverage.
+                @test !is_arranged((), ())
             end
-            # Improve test coverage.
-            @test !is_arranged((), ())
-        end
-        @testset "arranged_edges" begin
-            vs = [1, 2, 3, 4]
-            es = [1 => 2, 2 => 3, 3 => 4]
-            # For undirected graphs, the edge ordering is based on the vertex ordering.
-            g = NamedGraph(reverse(vs))
-            add_edges!(g, es)
-            @test all(!is_edge_arranged, edges(g))
-            @test issetequal(arranged_edges(g), reverse.(edges(g)))
+            @testset "arranged_edges" begin
+                vs = [1, 2, 3, 4]
+                es = [1 => 2, 2 => 3, 3 => 4]
+                # For undirected graphs, the edge ordering is based on the vertex ordering.
+                g = NamedGraph(reverse(vs))
+                add_edges!(g, es)
+                @test all(!is_edge_arranged, edges(g))
+                @test issetequal(arranged_edges(g), reverse.(edges(g)))
 
-            vs = [1, 2, 3, 4]
-            es = [2 => 1, 3 => 2, 4 => 3]
-            dig = NamedDiGraph(reverse(vs))
-            add_edges!(dig, es)
-            @test all(!is_edge_arranged, edges(dig))
-            @test issetequal(arranged_edges(dig), edges(dig))
+                vs = [1, 2, 3, 4]
+                es = [2 => 1, 3 => 2, 4 => 3]
+                dig = NamedDiGraph(reverse(vs))
+                add_edges!(dig, es)
+                @test all(!is_edge_arranged, edges(dig))
+                @test issetequal(arranged_edges(dig), edges(dig))
+            end
         end
     end
 end
