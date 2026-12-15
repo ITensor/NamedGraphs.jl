@@ -34,13 +34,15 @@ export ⊔, AbstractNamedGraph, NamedDiGraph, NamedEdge, NamedGraph,
     vertextype
 if VERSION >= v"1.11.0-DEV.469"
     eval(Meta.parse("public PartitionedGraphs"))
+    # `edges_equal` is mostly reached through `==` and `issetequal` on `edges(graph)`,
+    # so it is public rather than exported.
     # The encode and decode interface is what a new `AbstractNamedGraph` overloads,
     # so it is public rather than exported.
     # `to_graph_index` is an indexing extension point that graph and index types
     # overload, so it is public rather than exported.
     eval(
         Meta.parse(
-            "public EncodedGraphView, decoded_edge, decoded_vertex, encoded_edge, encoded_graph, encoded_vertex, to_graph_index"
+            "public EncodedGraphView, decoded_edge, decoded_vertex, edges_equal, encoded_edge, encoded_graph, encoded_vertex, to_graph_index"
         )
     )
 end
