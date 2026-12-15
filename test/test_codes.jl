@@ -2,7 +2,7 @@ using Dictionaries: AbstractDictionary, AbstractIndices, Dictionary, Indices
 using Graphs: AbstractEdgeIter, add_edge!, add_vertex!, eccentricity, edges, has_edge,
     has_vertex, ne, neighbors, nv, path_graph, rem_vertex!, vertices, weights
 using NamedGraphs: NamedGraphs, NamedDiGraph, NamedEdge, NamedGraph, NamedGridGraph,
-    decoded_edge, decoded_vertex, edges_equal, encoded_edge, encoded_graph, encoded_vertex
+    decoded_edge, decoded_vertex, encoded_edge, encoded_graph, encoded_vertex
 using Test: @test, @test_throws, @testset
 
 @testset "Vertex codes" begin
@@ -109,11 +109,10 @@ using Test: @test, @test_throws, @testset
             NamedEdge.(["b" => "a", "c" => "b"]),
             NamedEdge.(["a" => "b", "b" => "a", "c" => "b", "b" => "c", "a" => "b"]),
             Set(NamedEdge.(["b" => "a", "b" => "c"])),
+            Set(NamedEdge.(["a" => "b", "b" => "a", "c" => "b", "b" => "c"])),
             Indices(NamedEdge.(["a" => "b", "c" => "b"])),
         )
         for x in plains
-            @test edges_equal(edges(g), x)
-            @test edges_equal(x, edges(g))
             @test edges(g) == x
             @test x == edges(g)
             @test issetequal(edges(g), x)
@@ -125,7 +124,6 @@ using Test: @test, @test_throws, @testset
             @test !issetequal(edges(other), x)
             @test !issetequal(x, edges(other))
         end
-        @test edges_equal(edges(g), edges(h))
         @test edges(g) == edges(h)
         @test issetequal(edges(g), edges(h))
         @test issetequal(edges(h), edges(g))
@@ -145,6 +143,13 @@ using Test: @test, @test_throws, @testset
         @test edges(g) != NamedEdge.(["a" => "b", "b" => "c", "a" => "z"])
         @test !(NamedEdge.(["a" => "z"]) ⊆ edges(g))
         @test edges(NamedGraph(path_graph(3))) == [2 => 1, 2 => 3]
+        # Large enough that Base's generic `issubset` would convert to a `Set`.
+        gl = NamedGraph(path_graph(100))
+        es_reversed = reverse.(collect(edges(gl)))
+        @test es_reversed ⊆ edges(gl)
+        @test Set(es_reversed) ⊆ edges(gl)
+        @test edges(gl) ⊆ es_reversed
+        @test issetequal(Set(es_reversed), edges(gl))
         @test edges(NamedGraph(path_graph(3))) == NamedEdge.([2.0 => 1.0, 2.0 => 3.0])
     end
     @testset "edges of a directed graph compare with orientation" begin
@@ -171,14 +176,6 @@ using Test: @test, @test_throws, @testset
         @test edges(u) != edges(g)
         @test !(edges(g) ⊆ edges(u))
         @test edges(NamedDiGraph(["a"])) == edges(NamedGraph(["a"]))
-    end
-    @testset "edges_equal on plain collections" begin
-        @test edges_equal([1 => 2, 2 => 3], [3 => 2, 1 => 2, 2 => 1])
-        @test edges_equal(Set([1 => 2]), [2 => 1])
-        @test !edges_equal([1 => 2, 2 => 3], [3 => 2, 1 => 2]; directed = true)
-        @test edges_equal([1 => 2, 2 => 3], [2 => 3, 1 => 2, 1 => 2]; directed = true)
-        @test !edges_equal([1 => 2], [1 => 2, 1 => 3])
-        @test !edges_equal([1 => 2, 1 => 3], [1 => 2])
     end
     @testset "Graph types without a stored coded graph" begin
         g = NamedGridGraph((2, 2))

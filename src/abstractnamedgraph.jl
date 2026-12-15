@@ -282,8 +282,10 @@ gives the number of edges and `eltype` gives the edge type of the graph,
 generally `NamedEdge{V}` for a graph with vertex type `V`. Membership testing
 with `in` matches `has_edge`, so on an undirected graph an edge and its reverse
 are both members even though iteration yields each edge once. Comparisons with
-`==`, `issetequal`, and `issubset` follow the same rule, treating the output as
-the set of edges of the graph; see [`edges_equal`](@ref).
+`==`, `issetequal`, and `issubset`, against another `edges(graph)` or a
+collection of edges such as a `Vector` or `Set`, follow the same rule: they
+compare the output as the set of edges of the graph, so on an undirected graph
+orientation and repeated edges don't matter.
 
 The iteration order is an implementation detail of how the graph stores its
 edges and is not part of the interface.

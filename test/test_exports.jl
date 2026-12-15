@@ -61,7 +61,6 @@ using Test: @test, @testset
                 :PartitionedGraphs,
                 :decoded_edge,
                 :decoded_vertex,
-                :edges_equal,
                 :encoded_edge,
                 :encoded_graph,
                 :encoded_vertex,
