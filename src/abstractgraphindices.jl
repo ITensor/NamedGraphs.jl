@@ -77,7 +77,7 @@ function getindex_namedgraph(graph::AbstractGraph, inds::AbstractGraphIndices)
 end
 
 function get_graph_index(graph::AbstractGraph, index)
-    throw(MethodError(get_graph_index, (graph, index)))
+    return throw(MethodError(get_graph_index, (graph, index)))
 end
 
 function Dictionaries.getindices(graph::AbstractNamedGraph, inds)
