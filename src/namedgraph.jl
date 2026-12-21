@@ -292,9 +292,9 @@ function undirected_namedgraph(graph::NamedDiGraph)
     return NamedGraph(SimpleGraph(encoded_graph(graph)), graph.decoded_vertices)
 end
 
-# With the default `spanning_tree`, builds every tree in one pass over the codes of
+# Without a `spanning_tree` function, builds every tree in one pass over the codes of
 # `g` rather than one subgraph per connected component.
-function spanning_forest_namedgraph(::typeof(spanning_tree), g::NamedGraph)
+function spanning_forest_namedgraph(::Nothing, g::NamedGraph)
     parents = bfs_forest_parents(encoded_graph(g))
     neighbor_codes = [Int[] for _ in parents]
     for (code, parent_code) in pairs(parents)
