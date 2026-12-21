@@ -1,7 +1,7 @@
 using Dictionaries: Dictionary
 using Graphs.SimpleGraphs: AbstractSimpleGraph, SimpleDiGraph, SimpleGraph
-using Graphs: Graphs, AbstractGraph, IsDirected, add_edge!, add_vertex!, dst, edgetype,
-    has_edge, has_vertex, is_directed, outneighbors, rem_vertex!, src, vertices
+using Graphs: Graphs, AbstractGraph, IsDirected, add_edge!, add_vertex!, dst, edges,
+    edgetype, has_edge, has_vertex, is_directed, outneighbors, rem_vertex!, src, vertices
 using SimpleTraits: SimpleTraits, @traitfn, Not
 
 to_vertices(graph, vertices) = _to_vertices(graph, vertices)
@@ -56,11 +56,14 @@ end
 for T in (:NamedGraph, :NamedDiGraph)
     @eval begin
         encoded_graph(graph::$T) = graph.encoded_graph
+        function get_encoded_vertex(graph::$T, vertex, default)
+            return get(graph.encoded_vertices, vertex, default)
+        end
         function encoded_vertex(graph::$T, vertex)
             # A single lookup, so that checking membership costs nothing when the
             # vertex is there. Indexing directly would report a missing vertex as a
             # `convert` error from inside Dictionaries.jl.
-            code = get(graph.encoded_vertices, vertex, nothing)
+            code = get_encoded_vertex(graph, vertex, nothing)
             isnothing(code) &&
                 throw(ArgumentError("$(repr(vertex)) is not a vertex of the graph."))
             return code
@@ -69,15 +72,6 @@ for T in (:NamedGraph, :NamedDiGraph)
 
         Graphs.vertices(graph::$T) = keys(graph.encoded_vertices)
         Graphs.has_vertex(graph::$T, vertex) = haskey(graph.encoded_vertices, vertex)
-
-        # One lookup per endpoint, rather than checking membership and then encoding.
-        function Graphs.has_edge(graph::$T, edge::AbstractNamedEdge)
-            s = get(graph.encoded_vertices, src(edge), 0)
-            iszero(s) && return false
-            d = get(graph.encoded_vertices, dst(edge), 0)
-            iszero(d) && return false
-            return has_edge(encoded_graph(graph), s, d)
-        end
 
         function Graphs.add_vertex!(graph::$T, vertex)
             has_vertex(graph, vertex) && return false
@@ -90,8 +84,8 @@ for T in (:NamedGraph, :NamedDiGraph)
         end
 
         function Graphs.rem_vertex!(graph::$T, vertex)
-            has_vertex(graph, vertex) || return false
-            code = encoded_vertex(graph, vertex)
+            code = get_encoded_vertex(graph, vertex, nothing)
+            isnothing(code) && return false
             # `rem_vertex!` on an `AbstractSimpleGraph` moves the last vertex into
             # the removed slot, so mirror that reassignment in the vertex-code maps.
             rem_vertex!(encoded_graph(graph), code)
@@ -102,6 +96,22 @@ for T in (:NamedGraph, :NamedDiGraph)
                 graph.encoded_vertices[last_vertex] = code
             end
             return true
+        end
+
+        # Same result as the generic `union`, which starts from the vertices of
+        # `graph1` in order, but looks up each vertex of `graph2` once rather than once
+        # per edge.
+        function Base.union(graph1::$T{V}, graph2::AbstractNamedGraph{V}) where {V}
+            union_graph = copy(graph1)
+            codes = map(vertices(encoded_graph(graph2))) do code2
+                vertex = decoded_vertex(graph2, code2)
+                add_vertex!(union_graph, vertex)
+                return encoded_vertex(union_graph, vertex)
+            end
+            for e in edges(encoded_graph(graph2))
+                add_edge!(encoded_graph(union_graph), codes[src(e)], codes[dst(e)])
+            end
+            return union_graph
         end
 
         # Constructors from `AbstractSimpleGraph`.
@@ -241,7 +251,7 @@ end
 for T in (:NamedGraph, :NamedDiGraph)
     @eval function induced_subgraph_namedgraph(graph::$T, subvertices)
         subvertices = to_vertices(graph, subvertices)
-        codes = Int[get(graph.encoded_vertices, v, 0) for v in subvertices]
+        codes = Int[get_encoded_vertex(graph, v, 0) for v in subvertices]
         if any(iszero, codes)
             unknown_vertices = [v for v in subvertices if !has_vertex(graph, v)]
             throw(

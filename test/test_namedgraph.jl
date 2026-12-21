@@ -701,6 +701,50 @@ end
                 end
             end
         end
+
+        g = NamedDiGraph(["a", "b", "c", "d"])
+        add_edge!(g, "a" => "b")
+        add_edge!(g, "c" => "b")
+        add_edge!(g, "b" => "d")
+        @test issetequal(boundary_edges(g, ["a", "b"]), [NamedEdge("b" => "d")])
+        @test issetequal(boundary_edges(g, ["a", "b"]; dir = :in), [NamedEdge("c" => "b")])
+        @test issetequal(
+            boundary_edges(g, ["a", "b"]; dir = :both),
+            [NamedEdge("b" => "d"), NamedEdge("c" => "b")]
+        )
+        @test issetequal(inner_boundary_vertices(g, ["a", "b"]), ["b"])
+        @test issetequal(inner_boundary_vertices(g, ["a", "c"]; dir = :in), String[])
+        @test issetequal(outer_boundary_vertices(g, ["a", "b"]), ["d"])
+        @test issetequal(outer_boundary_vertices(g, ["a", "b"]; dir = :in), ["c"])
+        @test issetequal(outer_boundary_vertices(g, ["a", "b"]; dir = :both), ["c", "d"])
+    end
+    @testset "union" begin
+        g1 = NamedGraph(["a", "b", "c"])
+        add_edge!(g1, "a" => "b")
+        g2 = NamedGraph(["c", "b", "d"])
+        add_edge!(g2, "c" => "b")
+        add_edge!(g2, "b" => "d")
+        g = union(g1, g2)
+        @test g isa NamedGraph{String}
+        @test collect(vertices(g)) == ["a", "b", "c", "d"]
+        @test issetequal(edges(g), NamedEdge.(["a" => "b", "b" => "c", "b" => "d"]))
+        @test ne(g1) == 1
+        @test nv(g1) == 3
+
+        dg1 = NamedDiGraph(["a", "b"])
+        add_edge!(dg1, "a" => "b")
+        dg2 = NamedDiGraph(["b", "c"])
+        add_edge!(dg2, "c" => "b")
+        dg = union(dg1, dg2)
+        @test dg isa NamedDiGraph{String}
+        @test issetequal(edges(dg), NamedEdge.(["a" => "b", "c" => "b"]))
+        @test !has_edge(dg, "b" => "c")
+
+        g3 = NamedGraph([1, 2])
+        add_edge!(g3, 1 => 2)
+        g = union(g1, g3)
+        @test issetequal(vertices(g), ["a", "b", "c", 1, 2])
+        @test issetequal(edges(g), [NamedEdge{Any}("a", "b"), NamedEdge{Any}(1, 2)])
     end
     @testset "steiner_tree" begin
         g = named_grid((3, 5))
