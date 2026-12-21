@@ -1,3 +1,4 @@
+using Dictionaries: Indices
 using Graphs: Graphs, dijkstra_shortest_paths, is_directed, is_tree, nv, weights
 
 # The distances from the vertex `code` of the encoded graph `graph`.
@@ -74,6 +75,14 @@ eccentricities_radius(eccentricities) = minimum(eccentricities)
 eccentricities_diameter(eccentricities) = maximum(eccentricities)
 
 function center_namedgraph(graph::AbstractNamedGraph, distmx)
+    return eccentricities_center(eccentricities(graph, vertices(graph), distmx))
+end
+# On an undirected tree with unit weights, the middle of a longest path.
+function center_namedgraph(graph::AbstractNamedGraph, distmx::Graphs.DefaultDistance)
+    g = encoded_graph(graph)
+    if !is_directed(graph) && is_tree(g)
+        return Indices(map(code -> decoded_vertex(graph, code), tree_center(g)))
+    end
     return eccentricities_center(eccentricities(graph, vertices(graph), distmx))
 end
 

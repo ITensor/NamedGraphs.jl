@@ -54,6 +54,19 @@ function tree_eccentricities(tree::AbstractGraph)
     return max.(dists_u, dists_v)
 end
 
+# The center of the undirected `tree`: the one or two middle vertices of a longest path.
+function tree_center(tree::AbstractGraph{T}) where {T}
+    dists, queue, parents = fill(-1, nv(tree)), T[], zeros(T, nv(tree))
+    u = bfs_farthest!(dists, queue, tree, first(vertices(tree)))
+    bfs!(dists, queue, tree, u, parents)
+    path = [last(queue)]
+    while last(path) != u
+        push!(path, parents[last(path)])
+    end
+    d = length(path) - 1
+    return sort!(unique!([path[d ÷ 2 + 1], path[(d + 1) ÷ 2 + 1]]))
+end
+
 # `Graphs.steiner_tree` with breadth-first searches from the terminals in place of its
 # Dijkstra searches.
 function unweighted_steiner_tree(

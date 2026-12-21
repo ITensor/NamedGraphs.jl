@@ -24,3 +24,56 @@ undirected_graph_type(G::Type{<:SimpleGraph}) = G
 
 directed_graph_type(G::Type{<:SimpleDiGraph}) = G
 undirected_graph_type(G::Type{<:SimpleDiGraph}) = SimpleGraph{vertextype(G)}
+
+# `Graphs.rem_vertex!` for a simple graph, which moves the last vertex into the place of
+# the removed one, by editing the sorted adjacency lists in place rather than removing and
+# re-adding every edge of the last vertex as Graphs.jl does.
+function rem_simplegraph_vertex!(g::SimpleGraph, v::Integer)
+    adj = g.fadjlist
+    n = length(adj)
+    for w in adj[v]
+        w == v || delete_sorted!(adj[w], v)
+    end
+    g.ne -= length(adj[v])
+    if v != n
+        for w in adj[n]
+            w == n || replace_sorted!(adj[w], n, v)
+        end
+        adj[v] = adj[n]
+        insorted(n, adj[v]) && replace_sorted!(adj[v], n, v)
+    end
+    pop!(adj)
+    return true
+end
+function rem_simplegraph_vertex!(g::SimpleDiGraph, v::Integer)
+    out, in = g.fadjlist, g.badjlist
+    n = length(out)
+    for w in out[v]
+        w == v || delete_sorted!(in[w], v)
+    end
+    for w in in[v]
+        w == v || delete_sorted!(out[w], v)
+    end
+    g.ne -= length(out[v]) + length(in[v]) - insorted(v, out[v])
+    if v != n
+        for w in out[n]
+            w == n || replace_sorted!(in[w], n, v)
+        end
+        for w in in[n]
+            w == n || replace_sorted!(out[w], n, v)
+        end
+        out[v], in[v] = out[n], in[n]
+        if insorted(n, out[v])
+            replace_sorted!(out[v], n, v)
+            replace_sorted!(in[v], n, v)
+        end
+    end
+    pop!(out)
+    pop!(in)
+    return true
+end
+delete_sorted!(list, v) = deleteat!(list, searchsortedfirst(list, v))
+function replace_sorted!(list, old, new)
+    delete_sorted!(list, old)
+    return insert!(list, searchsortedfirst(list, new), new)
+end

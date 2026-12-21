@@ -1,8 +1,8 @@
 using Dictionaries: Dictionary
 using Graphs.SimpleGraphs: AbstractSimpleGraph, SimpleDiGraph, SimpleGraph
 using Graphs: Graphs, AbstractGraph, IsDirected, add_edge!, add_vertex!, bfs_tree, dfs_tree,
-    dst, edgetype, has_edge, has_vertex, is_directed, nv, outneighbors, rem_vertex!, src,
-    vertices
+    dst, edges, edgetype, has_edge, has_vertex, is_directed, ne, nv, outneighbors,
+    rem_edge!, rem_vertex!, src, vertices
 using SimpleTraits: SimpleTraits, @traitfn, Not
 
 to_vertices(graph, vertices) = _to_vertices(graph, vertices)
@@ -94,7 +94,7 @@ for T in (:NamedGraph, :NamedDiGraph)
             isnothing(code) && return false
             # `rem_vertex!` on an `AbstractSimpleGraph` moves the last vertex into
             # the removed slot, so mirror that reassignment in the vertex-code maps.
-            rem_vertex!(encoded_graph(graph), code)
+            rem_simplegraph_vertex!(encoded_graph(graph), code)
             last_vertex = pop!(graph.decoded_vertices)
             delete!(graph.encoded_vertices, vertex)
             if vertex ≠ last_vertex
@@ -310,6 +310,21 @@ end
 # `g` rather than one subgraph per connected component.
 function spanning_forest_namedgraph(::Nothing, g::NamedGraph)
     return forest_from_parents(g, bfs_forest_parents(encoded_graph(g)))
+end
+
+# The forests built in one pass share the codes of the graph they span, so their edges
+# are removed from it by code rather than by name.
+function forest_cover_namedgraph(::Nothing, g::NamedGraph)
+    g_reduced = copy(g)
+    forests = typeof(g)[]
+    while ne(g_reduced) > 0
+        forest = spanning_forest(g_reduced)
+        for e in edges(encoded_graph(forest))
+            rem_edge!(encoded_graph(g_reduced), e)
+        end
+        push!(forests, forest)
+    end
+    return forests
 end
 
 function spanning_tree(::BFS, g::NamedGraph; root_vertex = default_root_vertex(g))

@@ -93,6 +93,9 @@ greedily, so their number is an upper bound on the
 [arboricity](https://en.wikipedia.org/wiki/Arboricity) rather than the minimum.
 """
 function forest_cover(g::AbstractNamedGraph; spanning_tree = nothing)
+    return forest_cover_namedgraph(spanning_tree, g)
+end
+function forest_cover_namedgraph(spanning_tree, g::AbstractNamedGraph)
     g_reduced = similar_dataless_graph(g)
     forests = typeof(g_reduced)[]
     while ne(g_reduced) > 0
