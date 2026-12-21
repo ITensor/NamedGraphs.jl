@@ -11,12 +11,21 @@ default_spanning_tree_alg() = BFS()
 """
     default_root_vertex(graph::AbstractGraph)
 
-A vertex far from the rest of `graph`, used as the default root for spanning
-tree constructions and tree traversals. It is the vertex farthest from the vertex
-farthest from the first vertex of `graph`, found with two breadth-first searches.
-On a tree that is a vertex of maximum eccentricity, and on other graphs it is
-usually at or close to the maximum. For a directed `graph` it is a vertex of
-maximum eccentricity.
+A vertex of `graph` with high eccentricity, chosen to balance how far it is from
+the rest of `graph` against the cost of finding it. It is the default root for
+spanning tree constructions and tree traversals.
+
+The current implementation returns the vertex farthest from the vertex farthest
+from the first vertex of `graph`, found with two breadth-first searches, which on
+a tree is a vertex of maximum eccentricity. For a directed `graph` it returns a
+vertex of maximum eccentricity. This is subject to change, so code should not rely
+on which vertex is returned. For a vertex of maximum eccentricity, use
+
+```julia
+last(findmax(eccentricities(graph)))
+```
+
+instead, which runs a breadth-first search from every vertex.
 """
 function default_root_vertex(graph::AbstractGraph)
     is_directed(graph) && return last(findmax(eccentricities(graph)))
