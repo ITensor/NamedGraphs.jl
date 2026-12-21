@@ -209,6 +209,29 @@ function rename_vertices(f::Function, g::AbstractSimpleGraph)
     )
 end
 
+# The vertices with the codes `codes`, as a read-only view of the graph's own storage.
+struct DecodedVertices{V, Codes <: AbstractVector{Int}} <: AbstractVector{V}
+    vertices::Vector{V}
+    codes::Codes
+end
+Base.size(vs::DecodedVertices) = size(vs.codes)
+Base.IndexStyle(::Type{<:DecodedVertices}) = IndexLinear()
+Base.@propagate_inbounds function Base.getindex(vs::DecodedVertices, i::Int)
+    @boundscheck checkbounds(vs, i)
+    # The codes in an adjacency list are always valid positions.
+    return @inbounds vs.vertices[vs.codes[i]]
+end
+
+for f in (:outneighbors, :inneighbors, :all_neighbors, :neighbors)
+    f_namedgraph = Symbol(f, :_namedgraph)
+    for T in (:NamedGraph, :NamedDiGraph)
+        @eval function $f_namedgraph(graph::$T, vertex)
+            codes = Graphs.$f(encoded_graph(graph), encoded_vertex(graph, vertex))
+            return DecodedVertices(graph.decoded_vertices, codes)
+        end
+    end
+end
+
 # The subgraph induced by the vertices `codes`, whose `k`th vertex is `codes[k]`. Unlike
 # `Graphs.induced_subgraph` this does not go through a `Dict` or add the edges one by one.
 function induced_encoded_subgraph(graph::SimpleGraph{Int}, codes::Vector{Int})

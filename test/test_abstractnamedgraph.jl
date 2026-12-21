@@ -3,7 +3,7 @@ using Graphs: Graphs, AbstractGraph, DiGraph, Graph, SimpleDiGraph, SimpleEdge, 
     a_star, add_edge!, bellman_ford_shortest_paths, center, common_neighbors,
     desopo_pape_shortest_paths, dijkstra_shortest_paths, eccentricity, edges, edgetype,
     floyd_warshall_shortest_paths, grid, has_edge, has_path, has_vertex, is_tree,
-    johnson_shortest_paths, ne, nv, path_graph, rem_edge!, spfa_shortest_paths,
+    johnson_shortest_paths, ne, neighbors, nv, path_graph, rem_edge!, spfa_shortest_paths,
     steiner_tree, vertices, weights, yen_k_shortest_paths
 using NamedGraphs: NamedGraphs, AbstractNamedGraph, NamedDiGraph, NamedEdge, NamedGraph,
     add_vertices, eccentricities, edgeless_graph, empty_graph, encoded_graph,
@@ -412,6 +412,20 @@ end
     @test ne(s) == 1
     @test has_edge(s, (2, 1) => (2, 2))
     @test_throws ArgumentError subgraph(g, [(1, 1)])
+end
+
+@testset "NamedGraph neighbors are a read-only view" begin
+    g = named_grid((3, 3))
+    ns = neighbors(g, (2, 2))
+    @test ns isa AbstractVector{Tuple{Int, Int}}
+    @test issetequal(ns, [(1, 2), (3, 2), (2, 1), (2, 3)])
+    @test_throws Exception ns[1] = (1, 1)
+    @test_throws Exception sort!(neighbors(g, (2, 2)))
+    @test issetequal(neighbors(g, (2, 2)), [(1, 2), (3, 2), (2, 1), (2, 3)])
+    dg = NamedDiGraph(Graphs.path_digraph(3), ["a", "b", "c"])
+    @test collect(Graphs.outneighbors(dg, "b")) == ["c"]
+    @test collect(Graphs.inneighbors(dg, "b")) == ["a"]
+    @test issetequal(Graphs.all_neighbors(dg, "b"), ["a", "c"])
 end
 
 @testset "AbstractNamedGraph add_vertices/rem_vertices copy" begin

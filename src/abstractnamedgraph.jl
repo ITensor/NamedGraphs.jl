@@ -358,6 +358,10 @@ are the out-neighbors, following the Graphs.jl convention. `inneighbors`,
 `outneighbors`, and `all_neighbors` select the other directions and behave the
 same way in every other respect.
 
+For a `NamedGraph` or `NamedDiGraph` the result is a read-only view of the graph's
+storage rather than a copy, so it is invalidated by modifying the graph. `collect`
+it first to hold on to it across a modification.
+
 # Examples
 
 ```jldoctest
@@ -367,15 +371,15 @@ julia> using NamedGraphs: NamedDiGraph
 
 julia> g = NamedDiGraph(path_digraph(3), ["a", "b", "c"]);
 
-julia> neighbors(g, "b")
+julia> collect(neighbors(g, "b"))
 1-element Vector{String}:
  "c"
 
-julia> inneighbors(g, "b")
+julia> collect(inneighbors(g, "b"))
 1-element Vector{String}:
  "a"
 
-julia> all_neighbors(g, "b")
+julia> collect(all_neighbors(g, "b"))
 2-element Vector{String}:
  "a"
  "c"

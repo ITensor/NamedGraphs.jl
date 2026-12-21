@@ -23,7 +23,7 @@ function decorate_graph_vertices(
     g_dec = copy(g)
     vs = vertices(g_dec)
     for v in vs
-        vneighbors = neighbors(g_dec, v)
+        vneighbors = collect(neighbors(g_dec, v))
         dec = vertex_map(v)
         dec = rename_vertices(vdec -> (vdec, v), dec)
         g_dec = union(g_dec, dec)
