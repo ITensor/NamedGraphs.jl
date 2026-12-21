@@ -1,4 +1,4 @@
-using Dictionaries: Dictionary, Indices, set!
+using Dictionaries: Dictionary, set!
 using Graphs: Graphs, AbstractGraph, AbstractSimpleGraph, IsDirected, SimpleDiGraph,
     SimpleEdge, SimpleGraph, a_star, add_edge!, adjacency_matrix, bfs_parents, blockdiag,
     boruvka_mst, connected_components, degree, edges, has_path, indegree, induced_subgraph,
@@ -453,16 +453,11 @@ function Graphs.degree(graph::AbstractNamedGraph, vertex::Integer)
     return degree_namedgraph(graph::AbstractNamedGraph, vertex)
 end
 
-# Finds the leaves on codes, so in code order rather than the order of
-# `vertices(graph)`, without looking up each vertex.
+# The leaves are found on the codes, so they come in code order rather than the order
+# of `vertices(graph)`.
+encoded_leaf_vertices(graph::AbstractNamedGraph) = leaf_vertices(encoded_graph(graph))
 function leaf_vertices(graph::AbstractNamedGraph)
-    g = encoded_graph(graph)
-    codes = if is_directed(graph)
-        filter(code -> isempty(outneighbors(g, code)), vertices(g))
-    else
-        filter(code -> isone(length(neighbors(g, code))), vertices(g))
-    end
-    return Indices(map(code -> decoded_vertex(graph, code), codes))
+    return DecodedVertices(graph, encoded_leaf_vertices(graph))
 end
 
 function Graphs.degree_histogram(g::AbstractNamedGraph, degfn = degree)
