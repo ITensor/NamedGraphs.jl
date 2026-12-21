@@ -371,16 +371,16 @@ julia> using NamedGraphs: NamedDiGraph
 
 julia> g = NamedDiGraph(path_digraph(3), ["a", "b", "c"]);
 
-julia> collect(neighbors(g, "b"))
-1-element Vector{String}:
+julia> neighbors(g, "b")
+1-element NamedGraphs.DecodedVertices{String}:
  "c"
 
-julia> collect(inneighbors(g, "b"))
-1-element Vector{String}:
+julia> inneighbors(g, "b")
+1-element NamedGraphs.DecodedVertices{String}:
  "a"
 
-julia> collect(all_neighbors(g, "b"))
-2-element Vector{String}:
+julia> all_neighbors(g, "b")
+2-element NamedGraphs.DecodedVertices{String}:
  "a"
  "c"
 ```

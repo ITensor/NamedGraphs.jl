@@ -214,6 +214,11 @@ struct DecodedVertices{V, Codes <: AbstractVector{Int}} <: AbstractVector{V}
     vertices::Vector{V}
     codes::Codes
 end
+# Leave out the type of the codes, which depends on the version of Graphs.jl.
+function Base.showarg(io::IO, vs::DecodedVertices{V}, toplevel) where {V}
+    show(io, DecodedVertices)
+    return print(io, "{", V, "}")
+end
 Base.size(vs::DecodedVertices) = size(vs.codes)
 Base.IndexStyle(::Type{<:DecodedVertices}) = IndexLinear()
 Base.@propagate_inbounds function Base.getindex(vs::DecodedVertices, i::Int)
