@@ -56,12 +56,14 @@ end
 
 # The center of the undirected `tree`: the one or two middle vertices of a longest path.
 function tree_center(tree::AbstractGraph{T}) where {T}
-    dists, queue, parents = fill(-1, nv(tree)), T[], zeros(T, nv(tree))
+    dists, queue = fill(-1, nv(tree)), T[]
     u = bfs_farthest!(dists, queue, tree, first(vertices(tree)))
-    bfs!(dists, queue, tree, u, parents)
+    bfs!(dists, queue, tree, u)
+    # Walk back to `u`: in a tree, one neighbor of each vertex is a step closer to it.
     path = [last(queue)]
     while last(path) != u
-        push!(path, parents[last(path)])
+        v = last(path)
+        push!(path, first(w for w in neighbors(tree, v) if dists[w] == dists[v] - 1))
     end
     d = length(path) - 1
     return sort!(unique!([path[d ÷ 2 + 1], path[(d + 1) ÷ 2 + 1]]))

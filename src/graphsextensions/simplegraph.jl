@@ -37,10 +37,10 @@ function rem_simplegraph_vertex!(g::SimpleGraph, v::Integer)
     g.ne -= length(adj[v])
     if v != n
         for w in adj[n]
-            w == n || replace_sorted!(adj[w], n, v)
+            w == n || replace_last_sorted!(adj[w], v)
         end
         adj[v] = adj[n]
-        insorted(n, adj[v]) && replace_sorted!(adj[v], n, v)
+        insorted(n, adj[v]) && replace_last_sorted!(adj[v], v)
     end
     pop!(adj)
     return true
@@ -57,15 +57,15 @@ function rem_simplegraph_vertex!(g::SimpleDiGraph, v::Integer)
     g.ne -= length(out[v]) + length(in[v]) - insorted(v, out[v])
     if v != n
         for w in out[n]
-            w == n || replace_sorted!(in[w], n, v)
+            w == n || replace_last_sorted!(in[w], v)
         end
         for w in in[n]
-            w == n || replace_sorted!(out[w], n, v)
+            w == n || replace_last_sorted!(out[w], v)
         end
         out[v], in[v] = out[n], in[n]
         if insorted(n, out[v])
-            replace_sorted!(out[v], n, v)
-            replace_sorted!(in[v], n, v)
+            replace_last_sorted!(out[v], v)
+            replace_last_sorted!(in[v], v)
         end
     end
     pop!(out)
@@ -73,7 +73,8 @@ function rem_simplegraph_vertex!(g::SimpleDiGraph, v::Integer)
     return true
 end
 delete_sorted!(list, v) = deleteat!(list, searchsortedfirst(list, v))
-function replace_sorted!(list, old, new)
-    delete_sorted!(list, old)
-    return insert!(list, searchsortedfirst(list, new), new)
+# `n` is the largest vertex, so it is the last entry of any adjacency list it is in.
+function replace_last_sorted!(list, v)
+    pop!(list)
+    return insert!(list, searchsortedfirst(list, v), v)
 end
