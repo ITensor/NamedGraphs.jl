@@ -1,7 +1,8 @@
-using Graphs: connected_components, edges, is_tree, vertices
-using NamedGraphs: BFS, DFS, NamedGraph, RandomBFS, Vertices, all_edges, forest_cover,
-    named_comb_tree, named_grid, named_hexagonal_lattice_graph,
-    named_triangular_lattice_graph, spanning_tree, vertextype
+using Graphs: connected_components, edges, is_tree, ne, nv, rem_vertex!, vertices
+using NamedGraphs: BFS, DFS, NamedGraph, RandomBFS, Vertices, all_edges,
+    default_root_vertex, eccentricities, forest_cover, named_comb_tree, named_grid,
+    named_hexagonal_lattice_graph, named_path_graph, named_triangular_lattice_graph,
+    spanning_forest, spanning_tree, vertextype
 using Test: @test, @testset
 
 gs = [
@@ -30,4 +31,23 @@ end
         trees = NamedGraph[forest[Vertices(vs)] for vs in connected_components(forest)]
         @test all(is_tree.(trees))
     end
+end
+
+@testset "default_root_vertex" begin
+    @test default_root_vertex(named_path_graph(5)) ∈ (1, 5)
+    @test default_root_vertex(named_grid((4, 3))) ∈ ((1, 1), (4, 1), (1, 3), (4, 3))
+    t = named_comb_tree((4, 4))
+    @test eccentricities(t)[default_root_vertex(t)] == maximum(eccentricities(t))
+end
+
+@testset "spanning_forest of a disconnected graph" begin
+    g = named_grid((4, 4))
+    for v in [(2, 1), (2, 2), (2, 3), (2, 4)]
+        rem_vertex!(g, v)
+    end
+    f = spanning_forest(g)
+    @test issetequal(vertices(f), vertices(g))
+    @test issubset(all_edges(f), all_edges(g))
+    @test ne(f) == nv(g) - length(connected_components(g))
+    @test all(is_tree(f[Vertices(vs)]) for vs in connected_components(f))
 end
