@@ -53,6 +53,12 @@ for (T, GT) in ((:NamedGraph, :SimpleGraph), (:NamedDiGraph, :SimpleDiGraph))
     end
 end
 
+# Kept out of line so that `encoded_vertex` stays small enough to inline, which
+# halves the cost of looking up a vertex.
+@noinline function throw_not_vertex(vertex)
+    throw(ArgumentError("$(repr(vertex)) is not a vertex of the graph."))
+end
+
 for T in (:NamedGraph, :NamedDiGraph)
     @eval begin
         encoded_graph(graph::$T) = graph.encoded_graph
@@ -64,8 +70,7 @@ for T in (:NamedGraph, :NamedDiGraph)
             # vertex is there. Indexing directly would report a missing vertex as a
             # `convert` error from inside Dictionaries.jl.
             code = get_encoded_vertex(graph, vertex, nothing)
-            isnothing(code) &&
-                throw(ArgumentError("$(repr(vertex)) is not a vertex of the graph."))
+            isnothing(code) && throw_not_vertex(vertex)
             return code
         end
         decoded_vertex(graph::$T, code::Integer) = graph.decoded_vertices[code]

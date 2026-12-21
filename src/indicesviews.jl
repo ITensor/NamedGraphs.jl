@@ -53,7 +53,9 @@ end
 
 Base.eltype(::Type{<:NamedEdgeIter{<:Any, E}}) where {E} = E
 Base.length(es::NamedEdgeIter) = ne(es.graph)
-function Base.iterate(es::NamedEdgeIter, state...)
+# `@inline` so the loop sees through to the encoded edge iteration, which is several
+# times faster than calling this through a function boundary on each step.
+@inline function Base.iterate(es::NamedEdgeIter, state...)
     next = iterate(edges(encoded_graph(es.graph)), state...)
     isnothing(next) && return nothing
     encoded_edge, new_state = next
