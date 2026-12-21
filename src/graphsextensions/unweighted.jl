@@ -99,3 +99,90 @@ function unweighted_steiner_tree(
     end
     return tree
 end
+
+# The vertices reachable from `root` in depth-first post-order, visiting the
+# `outneighbors` of each vertex in order, and the parent of each vertex in the
+# depth-first tree (`root` for `root`, `0` for vertices it does not reach).
+function dfs_post_order(graph::AbstractGraph{T}, root::Integer) where {T}
+    parents = zeros(T, nv(graph))
+    next = ones(Int, nv(graph))
+    order = T[]
+    parents[root] = root
+    stack = T[root]
+    while !isempty(stack)
+        u = stack[end]
+        ns = outneighbors(graph, u)
+        k = next[u]
+        while k <= length(ns) && !iszero(parents[ns[k]])
+            k += 1
+        end
+        next[u] = k + 1
+        if k <= length(ns)
+            parents[ns[k]] = u
+            push!(stack, ns[k])
+        else
+            pop!(stack)
+            push!(order, u)
+        end
+    end
+    return order, parents
+end
+
+# Breadth-first search from `source` that records distances in `dists` (`-1` for
+# vertices not yet reached) and, if given, the search tree in `parents`. The vertices
+# it reaches are left in `queue`, level by level. Each level is sorted before it is
+# expanded, as in `Graphs.bfs_parents`, so the tree is the one `Graphs.bfs_tree` gives.
+function bfs!(dists, queue, graph::AbstractGraph, source::Integer, parents = nothing)
+    empty!(queue)
+    push!(queue, source)
+    dists[source] = 0
+    isnothing(parents) || (parents[source] = source)
+    head = 1
+    level_end = 1
+    while head <= length(queue)
+        if head > level_end
+            sort!(view(queue, head:length(queue)))
+            level_end = length(queue)
+        end
+        u = queue[head]
+        head += 1
+        for w in outneighbors(graph, u)
+            dists[w] < 0 || continue
+            dists[w] = dists[u] + 1
+            isnothing(parents) || (parents[w] = u)
+            push!(queue, w)
+        end
+    end
+    return queue
+end
+
+# The vertex farthest from `source`, the smallest one among ties. `dists` must be all
+# `-1`, and is left that way.
+function bfs_farthest!(dists, queue, graph::AbstractGraph, source::Integer)
+    bfs!(dists, queue, graph, source)
+    farthest = source
+    for v in queue
+        if dists[v] > dists[farthest] || (dists[v] == dists[farthest] && v < farthest)
+            farthest = v
+        end
+    end
+    dists[queue] .= -1
+    return farthest
+end
+
+# The parents in a breadth-first spanning forest of the undirected `graph`, with each
+# vertex its own parent at the roots. Each tree is rooted at the vertex farthest from
+# the vertex farthest from the first vertex of its component, as in
+# `default_root_vertex`.
+function bfs_forest_parents(graph::AbstractGraph{T}) where {T}
+    dists = fill(-1, nv(graph))
+    parents = zeros(T, nv(graph))
+    queue = T[]
+    for s in vertices(graph)
+        iszero(parents[s]) || continue
+        root = bfs_farthest!(dists, queue, graph, bfs_farthest!(dists, queue, graph, s))
+        bfs!(dists, queue, graph, root, parents)
+        dists[queue] .= -1
+    end
+    return parents
+end

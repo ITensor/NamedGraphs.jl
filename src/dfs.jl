@@ -1,5 +1,5 @@
 using Dictionaries: Dictionary
-using Graphs: Graphs, dfs_parents, dfs_tree, topological_sort_by_dfs
+using Graphs: Graphs, dfs_parents, dfs_tree, edgetype, topological_sort_by_dfs
 using SimpleTraits: SimpleTraits, @traitfn, Not
 
 @traitfn function Graphs.topological_sort_by_dfs(g::AbstractNamedGraph::IsDirected)
@@ -37,4 +37,19 @@ function Graphs.dfs_parents(graph::AbstractNamedGraph, vertex::Integer; kwargs..
 end
 function Graphs.dfs_parents(graph::AbstractNamedGraph, vertex; kwargs...)
     return dfs_parents_namedgraph(graph, vertex; kwargs...)
+end
+
+function post_order_dfs_vertices(graph::AbstractNamedGraph, root_vertex)
+    order, _ = dfs_post_order(encoded_graph(graph), encoded_vertex(graph, root_vertex))
+    return map(code -> decoded_vertex(graph, code), order)
+end
+
+function post_order_dfs_edges(graph::AbstractNamedGraph, root_vertex)
+    order, parents =
+        dfs_post_order(encoded_graph(graph), encoded_vertex(graph, root_vertex))
+    pop!(order)
+    E = edgetype(graph)
+    return map(order) do code
+        return E(decoded_vertex(graph, code), decoded_vertex(graph, parents[code]))
+    end
 end

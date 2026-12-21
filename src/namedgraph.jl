@@ -1,7 +1,8 @@
 using Dictionaries: Dictionary
 using Graphs.SimpleGraphs: AbstractSimpleGraph, SimpleDiGraph, SimpleGraph
-using Graphs: Graphs, AbstractGraph, IsDirected, add_edge!, add_vertex!, dst, edgetype,
-    has_edge, has_vertex, is_directed, outneighbors, rem_vertex!, src, vertices
+using Graphs: Graphs, AbstractGraph, IsDirected, add_edge!, add_vertex!, bfs_tree, dfs_tree,
+    dst, edgetype, has_edge, has_vertex, is_directed, outneighbors, rem_vertex!, src,
+    vertices
 using SimpleTraits: SimpleTraits, @traitfn, Not
 
 to_vertices(graph, vertices) = _to_vertices(graph, vertices)
@@ -37,19 +38,26 @@ for (T, GT) in ((:NamedGraph, :SimpleGraph), (:NamedDiGraph, :SimpleDiGraph))
             end
         end
 
-        # Keeps the codes and the order of `vertices(graph)`, and rebuilds the
-        # `Dictionary`, since `copy` of a `Dictionary` shares its keys.
-        function Base.copy(graph::$T{V}) where {V}
+        # AbstractNamedGraph required interface.
+        encoded_graph_type(graph_type::Type{<:$T}) = $GT{Int}
+    end
+end
+
+for (T, GT) in ((:NamedGraph, :SimpleGraph), (:NamedDiGraph, :SimpleDiGraph))
+    @eval begin
+        # A `$T` with the vertices, codes and vertex order of `graph` and the edges of
+        # `encoded_graph`, a graph on the codes of `graph` that it takes ownership of.
+        # Rebuilds the `Dictionary`, since `copy` of a `Dictionary` shares its keys.
+        function with_encoded_graph(
+                graph::Union{NamedGraph{V}, NamedDiGraph{V}}, encoded_graph::$GT{Int}
+            ) where {V}
             encoded_vertices = Dictionary{V, Int}(
                 collect(keys(graph.encoded_vertices)), collect(graph.encoded_vertices)
             )
-            return $T{V}(
-                copy(graph.encoded_graph), copy(graph.decoded_vertices), encoded_vertices
-            )
+            return $T{V}(encoded_graph, copy(graph.decoded_vertices), encoded_vertices)
         end
 
-        # AbstractNamedGraph required interface.
-        encoded_graph_type(graph_type::Type{<:$T}) = $GT{Int}
+        Base.copy(graph::$T) = with_encoded_graph(graph, copy(graph.encoded_graph))
     end
 end
 
@@ -105,6 +113,16 @@ for T in (:NamedGraph, :NamedDiGraph)
 
         # Faster than the generic `similar_graph`, which adds the edges one at a time.
         similar_graph(graph::$T) = copy(graph)
+
+        # Built on the codes of `graph` rather than by name.
+        function bfs_tree_namedgraph(graph::$T, vertex; kwargs...)
+            tree = bfs_tree(encoded_graph(graph), encoded_vertex(graph, vertex); kwargs...)
+            return with_encoded_graph(graph, tree)
+        end
+        function dfs_tree_namedgraph(graph::$T, vertex; kwargs...)
+            tree = dfs_tree(encoded_graph(graph), encoded_vertex(graph, vertex); kwargs...)
+            return with_encoded_graph(graph, tree)
+        end
 
         # Constructors from `AbstractSimpleGraph`.
         function $T{V}(simple_graph::AbstractSimpleGraph) where {V}
@@ -271,4 +289,11 @@ function edge_subgraph_namedgraph(graph::NamedDiGraph, edgelist)
     g = subgraph(graph, vs)
     rem_edges!(g, setdiff(edges(g), edgelist))
     return g
+end
+
+function directed_namedgraph(graph::NamedGraph)
+    return with_encoded_graph(graph, SimpleDiGraph(encoded_graph(graph)))
+end
+function undirected_namedgraph(graph::NamedDiGraph)
+    return with_encoded_graph(graph, SimpleGraph(encoded_graph(graph)))
 end
