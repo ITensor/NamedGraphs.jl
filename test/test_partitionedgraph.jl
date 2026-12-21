@@ -250,6 +250,19 @@ end
     end
 end
 
+@testset "union of a partitioned graph" begin
+    g = named_grid((2, 2))
+    pg = PartitionedGraph(g, [[(1, 1), (1, 2)], [(2, 1), (2, 2)]])
+    h = named_grid((2, 3))
+    u = union(pg, h)
+    @test u isa NamedGraph{Tuple{Int, Int}}
+    @test issetequal(vertices(u), vertices(h))
+    @test issetequal(edges(u), edges(h))
+    @test nv(pg) == 4
+    @test nv(g) == 4
+    @test union(h, pg) == union(h, g)
+end
+
 @testset "Graph partitioning" begin
     g = named_grid((4, 4))
     npartitions = 4

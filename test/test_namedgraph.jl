@@ -731,6 +731,10 @@ end
         @test ne(g1) == 1
         @test nv(g1) == 3
 
+        g1_copy = copy(g1)
+        @test union!(g1_copy, g2) === g1_copy
+        @test g1_copy == g
+
         dg1 = NamedDiGraph(["a", "b"])
         add_edge!(dg1, "a" => "b")
         dg2 = NamedDiGraph(["b", "c"])

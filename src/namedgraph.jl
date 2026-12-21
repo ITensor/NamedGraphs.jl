@@ -98,20 +98,17 @@ for T in (:NamedGraph, :NamedDiGraph)
             return true
         end
 
-        # Same result as the generic `union`, which starts from the vertices of
-        # `graph1` in order, but looks up each vertex of `graph2` once rather than once
-        # per edge.
-        function Base.union(graph1::$T{V}, graph2::AbstractNamedGraph{V}) where {V}
-            union_graph = copy(graph1)
+        # Looks up each vertex of `graph2` once rather than once per edge.
+        function Base.union!(graph1::$T, graph2::AbstractNamedGraph)
             codes = map(vertices(encoded_graph(graph2))) do code2
                 vertex = decoded_vertex(graph2, code2)
-                add_vertex!(union_graph, vertex)
-                return encoded_vertex(union_graph, vertex)
+                add_vertex!(graph1, vertex)
+                return encoded_vertex(graph1, vertex)
             end
             for e in edges(encoded_graph(graph2))
-                add_edge!(encoded_graph(union_graph), codes[src(e)], codes[dst(e)])
+                add_edge!(encoded_graph(graph1), codes[src(e)], codes[dst(e)])
             end
-            return union_graph
+            return graph1
         end
 
         # Constructors from `AbstractSimpleGraph`.

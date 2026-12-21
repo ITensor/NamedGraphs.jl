@@ -1206,17 +1206,21 @@ function Graphs.has_path(
     return has_path_namedgraph(graph, source, destination, exclude_vertices)
 end
 
-function Base.union(graph1::AbstractNamedGraph, graph2::AbstractNamedGraph)
-    union_vertices = union(vertices(graph1), vertices(graph2))
-    union_graph = similar_graph(graph1, union_vertices)
-
-    for e in edges(graph1)
-        add_edge!(union_graph, e)
+function Base.union!(graph1::AbstractNamedGraph, graph2::AbstractNamedGraph)
+    for v in vertices(graph2)
+        add_vertex!(graph1, v)
     end
     for e in edges(graph2)
-        add_edge!(union_graph, e)
+        add_edge!(graph1, e)
     end
-    return union_graph
+    return graph1
+end
+
+function Base.union(graph1::AbstractNamedGraph, graph2::AbstractNamedGraph)
+    V = promote_type(vertextype(graph1), vertextype(graph2))
+    # `convert_vertextype` returns `graph1` itself when the type already matches.
+    union_graph = V == vertextype(graph1) ? copy(graph1) : convert_vertextype(V, graph1)
+    return union!(union_graph, graph2)
 end
 
 function Base.union(
