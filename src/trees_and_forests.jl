@@ -1,9 +1,7 @@
-using Graphs:
-    IsDirected, bfs_tree, connected_components, dfs_tree, edges, edgetype, is_directed, ne
+using Graphs: IsDirected, bfs_tree, connected_components, dfs_tree, edges, edgetype, ne
 using SimpleTraits: SimpleTraits, @traitfn, Not
 
 function default_root_vertex(graph::AbstractNamedGraph)
-    is_directed(graph) && return last(findmax(eccentricities(graph)))
     return decoded_vertex(graph, default_root_vertex(encoded_graph(graph)))
 end
 

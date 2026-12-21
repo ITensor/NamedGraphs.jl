@@ -1,8 +1,8 @@
-using Graphs: connected_components, edges, is_tree, ne, nv, rem_vertex!, vertices
+using Graphs: bfs_tree, connected_components, edges, is_tree, ne, nv, rem_vertex!, vertices
 using NamedGraphs: BFS, DFS, NamedGraph, RandomBFS, Vertices, all_edges,
-    default_root_vertex, eccentricities, forest_cover, named_comb_tree, named_grid,
-    named_hexagonal_lattice_graph, named_path_graph, named_triangular_lattice_graph,
-    spanning_forest, spanning_tree, vertextype
+    default_root_vertex, directed_graph, eccentricities, forest_cover, named_comb_tree,
+    named_grid, named_hexagonal_lattice_graph, named_path_digraph, named_path_graph,
+    named_triangular_lattice_graph, spanning_forest, spanning_tree, vertextype
 using Test: @test, @testset
 
 gs = [
@@ -38,6 +38,10 @@ end
     @test default_root_vertex(named_grid((4, 3))) ∈ ((1, 1), (4, 1), (1, 3), (4, 3))
     t = named_comb_tree((4, 4))
     @test eccentricities(t)[default_root_vertex(t)] == maximum(eccentricities(t))
+    @test default_root_vertex(named_path_digraph(5)) == 1
+    @test default_root_vertex(bfs_tree(t, (2, 2))) == (2, 2)
+    g = directed_graph(named_grid((4, 3)))
+    @test default_root_vertex(g) ∈ ((1, 1), (4, 1), (1, 3), (4, 3))
 end
 
 @testset "spanning_forest of a disconnected graph" begin
