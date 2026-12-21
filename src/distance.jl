@@ -1,7 +1,16 @@
-using Graphs: Graphs, dijkstra_shortest_paths, weights
+using Graphs: Graphs, dijkstra_shortest_paths, is_directed, is_tree, weights
+
+# The distances from the vertex `code` of the encoded graph `graph`.
+encoded_dists(graph, code, distmx) = dijkstra_shortest_paths(graph, code, distmx).dists
+function encoded_dists(graph, code, ::Graphs.DefaultDistance)
+    return last(bfs_parents_and_dists(graph, code))
+end
 
 function eccentricity_namedgraph(graph::AbstractNamedGraph, vertex, distmx)
-    e = maximum(dijkstra_shortest_paths(graph, [vertex], distmx).dists)
+    code = encoded_vertex(graph, vertex)
+    e = maximum(
+        encoded_dists(encoded_graph(graph), code, encode_dist_matrix(graph, distmx))
+    )
     e == typemax(e) && @warn("Infinite path length detected for vertex $vertex")
     return e
 end
@@ -35,6 +44,15 @@ end
 # ambiguous with the `AbstractGraph` version.
 function Graphs.eccentricity(graph::AbstractNamedGraph, vertex::AbstractMatrix)
     return eccentricity_namedgraph(graph, vertex, weights(graph))
+end
+
+# On an undirected tree with unit weights, every eccentricity comes from three searches.
+function eccentricities(graph::AbstractNamedGraph, vs, distmx::Graphs.DefaultDistance)
+    if is_directed(graph) || !is_tree(encoded_graph(graph))
+        return map(vertex -> eccentricity(graph, vertex, distmx), vs)
+    end
+    tree_eccs = tree_eccentricities(encoded_graph(graph))
+    return map(vertex -> tree_eccs[encoded_vertex(graph, vertex)], vs)
 end
 
 function eccentricities_center(eccentricities)

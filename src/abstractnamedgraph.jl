@@ -532,23 +532,36 @@ function partition_vertices(
     end
 end
 
+# The default heuristic of `a_star`, a type of its own so that a search with unit weights
+# and no heuristic can be recognized and done breadth first.
+struct ZeroHeuristic{T} end
+(::ZeroHeuristic{T})(vertex) where {T} = zero(T)
+
+function encoded_a_star(graph, source, destination, distmx, heuristic)
+    # The encoded graph has integer vertices, so the inner search returns `SimpleEdge`s
+    # regardless of the edge type requested for the output.
+    return a_star(graph, source, destination, distmx, heuristic, SimpleEdge)
+end
+function encoded_a_star(
+        graph, source, destination, ::Graphs.DefaultDistance, ::ZeroHeuristic
+    )
+    return bfs_shortest_path(graph, source, destination)
+end
+
 function a_star_namedgraph(
         graph::AbstractNamedGraph,
         source,
         destination,
         distmx = weights(graph),
-        heuristic = (v -> zero(eltype(distmx))),
+        heuristic = ZeroHeuristic{eltype(distmx)}(),
         edgetype_to_return = edgetype(graph)
     )
-    encoded_shortest_path = a_star(
+    encoded_shortest_path = encoded_a_star(
         encoded_graph(graph),
         encoded_vertex(graph, source),
         encoded_vertex(graph, destination),
         encode_dist_matrix(graph, distmx),
-        heuristic,
-        # The encoded graph has integer vertices, so the inner search returns
-        # `SimpleEdge`s regardless of the edge type requested for the output.
-        SimpleEdge
+        heuristic
     )
     return map(encoded_shortest_path) do encoded_edge
         edge = decoded_edge(graph, encoded_edge)
@@ -563,7 +576,7 @@ function Graphs.a_star(
         source,
         destination,
         distmx = weights(graph),
-        heuristic = (v -> zero(eltype(distmx))),
+        heuristic = ZeroHeuristic{eltype(distmx)}(),
         edgetype_to_return = edgetype(graph)
     )
     return a_star_namedgraph(
@@ -579,7 +592,7 @@ function Graphs.a_star(
         source::Integer,
         destination::Integer,
         distmx::AbstractMatrix = weights(graph),
-        heuristic = (v -> zero(eltype(distmx))),
+        heuristic = ZeroHeuristic{eltype(distmx)}(),
         edgetype_to_return::Type{<:AbstractEdge} = edgetype(graph)
     )
     return a_star_namedgraph(

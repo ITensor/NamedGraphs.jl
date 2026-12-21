@@ -1,10 +1,15 @@
 using Graphs: Graphs, IsDirected, is_tree, nv, steiner_tree, weights
 using SimpleTraits: SimpleTraits, @traitfn, Not
 
+encoded_steiner_tree(graph, terminals, distmx) = steiner_tree(graph, terminals, distmx)
+function encoded_steiner_tree(graph, terminals, ::Graphs.DefaultDistance)
+    return unweighted_steiner_tree(graph, terminals)
+end
+
 function steiner_tree_namedgraph(
         g::AbstractNamedGraph, term_vert, distmx = weights(g)
     )
-    encoded_tree = steiner_tree(
+    encoded_tree = encoded_steiner_tree(
         encoded_graph(g),
         map(v -> encoded_vertex(g, v), term_vert),
         encode_dist_matrix(g, distmx)
