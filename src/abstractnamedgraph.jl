@@ -1219,7 +1219,8 @@ end
 function Base.union(graph1::AbstractNamedGraph, graph2::AbstractNamedGraph)
     V = promote_type(vertextype(graph1), vertextype(graph2))
     # `convert_vertextype` returns `graph1` itself when the type already matches.
-    union_graph = V == vertextype(graph1) ? copy(graph1) : convert_vertextype(V, graph1)
+    union_graph =
+        V == vertextype(graph1) ? similar_graph(graph1) : convert_vertextype(V, graph1)
     return union!(union_graph, graph2)
 end
 

@@ -1,7 +1,7 @@
 using Dictionaries: Dictionary
 using Graphs.SimpleGraphs: AbstractSimpleGraph, SimpleDiGraph, SimpleGraph
-using Graphs: Graphs, AbstractGraph, IsDirected, add_edge!, add_vertex!, dst, edges,
-    edgetype, has_edge, has_vertex, is_directed, outneighbors, rem_vertex!, src, vertices
+using Graphs: Graphs, AbstractGraph, IsDirected, add_edge!, add_vertex!, dst, edgetype,
+    has_edge, has_vertex, is_directed, outneighbors, rem_vertex!, src, vertices
 using SimpleTraits: SimpleTraits, @traitfn, Not
 
 to_vertices(graph, vertices) = _to_vertices(graph, vertices)
@@ -98,18 +98,8 @@ for T in (:NamedGraph, :NamedDiGraph)
             return true
         end
 
-        # Looks up each vertex of `graph2` once rather than once per edge.
-        function Base.union!(graph1::$T, graph2::AbstractNamedGraph)
-            codes = map(vertices(encoded_graph(graph2))) do code2
-                vertex = decoded_vertex(graph2, code2)
-                add_vertex!(graph1, vertex)
-                return encoded_vertex(graph1, vertex)
-            end
-            for e in edges(encoded_graph(graph2))
-                add_edge!(encoded_graph(graph1), codes[src(e)], codes[dst(e)])
-            end
-            return graph1
-        end
+        # Faster than the generic `similar_graph`, which adds the edges one at a time.
+        similar_graph(graph::$T) = copy(graph)
 
         # Constructors from `AbstractSimpleGraph`.
         function $T{V}(simple_graph::AbstractSimpleGraph) where {V}

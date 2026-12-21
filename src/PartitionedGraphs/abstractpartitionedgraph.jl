@@ -204,11 +204,6 @@ true
 departition(pg::AbstractPartitionedGraph) = unpartitioned_graph(pg)
 departition(g::AbstractGraph) = g
 
-# The vertices of `graph2` have no partition, so the union is of the underlying graphs.
-function Base.union(graph1::AbstractPartitionedGraph, graph2::AbstractNamedGraph)
-    return union(unpartition(graph1), graph2)
-end
-
 """
     unpartition(graph::AbstractGraph)
 
