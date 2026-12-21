@@ -453,6 +453,12 @@ function Graphs.degree(graph::AbstractNamedGraph, vertex::Integer)
     return degree_namedgraph(graph::AbstractNamedGraph, vertex)
 end
 
+# The leaves are found on the codes, so they come in code order rather than the order
+# of `vertices(graph)`.
+function leaf_vertices(graph::AbstractNamedGraph)
+    return DecodedVertices(graph, leaf_vertices(encoded_graph(graph)))
+end
+
 function Graphs.degree_histogram(g::AbstractNamedGraph, degfn = degree)
     hist = Dictionary{Int, Int}()
     for v in vertices(g)        # minimize allocations by
