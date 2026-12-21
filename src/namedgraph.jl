@@ -1,7 +1,8 @@
 using Dictionaries: Dictionary
 using Graphs.SimpleGraphs: AbstractSimpleGraph, SimpleDiGraph, SimpleGraph
-using Graphs: Graphs, AbstractGraph, IsDirected, add_edge!, add_vertex!, dst, edgetype,
-    has_edge, has_vertex, is_directed, outneighbors, rem_vertex!, src, vertices
+using Graphs: Graphs, AbstractGraph, IsDirected, add_edge!, add_vertex!, bfs_tree, dfs_tree,
+    dst, edgetype, has_edge, has_vertex, is_directed, outneighbors, rem_vertex!, src,
+    vertices
 using SimpleTraits: SimpleTraits, @traitfn, Not
 
 to_vertices(graph, vertices) = _to_vertices(graph, vertices)
@@ -105,6 +106,17 @@ for T in (:NamedGraph, :NamedDiGraph)
 
         # Faster than the generic `similar_graph`, which adds the edges one at a time.
         similar_graph(graph::$T) = copy(graph)
+
+        # Built on the codes of `graph` rather than by name, so the vertices of the
+        # tree are in code order.
+        function bfs_tree_namedgraph(graph::$T, vertex; kwargs...)
+            tree = bfs_tree(encoded_graph(graph), encoded_vertex(graph, vertex); kwargs...)
+            return NamedDiGraph(tree, graph.decoded_vertices)
+        end
+        function dfs_tree_namedgraph(graph::$T, vertex; kwargs...)
+            tree = dfs_tree(encoded_graph(graph), encoded_vertex(graph, vertex); kwargs...)
+            return NamedDiGraph(tree, graph.decoded_vertices)
+        end
 
         # Constructors from `AbstractSimpleGraph`.
         function $T{V}(simple_graph::AbstractSimpleGraph) where {V}
@@ -271,4 +283,26 @@ function edge_subgraph_namedgraph(graph::NamedDiGraph, edgelist)
     g = subgraph(graph, vs)
     rem_edges!(g, setdiff(edges(g), edgelist))
     return g
+end
+
+function directed_namedgraph(graph::NamedGraph)
+    return NamedDiGraph(SimpleDiGraph(encoded_graph(graph)), graph.decoded_vertices)
+end
+function undirected_namedgraph(graph::NamedDiGraph)
+    return NamedGraph(SimpleGraph(encoded_graph(graph)), graph.decoded_vertices)
+end
+
+# Without a `spanning_tree` function, builds every tree in one pass over the codes of
+# `g` rather than one subgraph per connected component.
+function spanning_forest_namedgraph(::Nothing, g::NamedGraph)
+    parents = bfs_forest_parents(encoded_graph(g))
+    neighbor_codes = [Int[] for _ in parents]
+    for (code, parent_code) in pairs(parents)
+        parent_code == code && continue
+        push!(neighbor_codes[code], parent_code)
+        push!(neighbor_codes[parent_code], code)
+    end
+    foreach(sort!, neighbor_codes)
+    nedges = count(((code, parent_code),) -> parent_code != code, pairs(parents))
+    return NamedGraph(SimpleGraph(nedges, neighbor_codes), g.decoded_vertices)
 end
