@@ -19,7 +19,7 @@ using NamedGraphs: AbstractNamedEdge, NamedDiGraph, NamedEdge, NamedGraph, Verti
     outdegrees, outer_boundary_vertices, permute_vertices, rename_vertices, subgraph,
     symrcm_perm, symrcm_permute, vertextype, ⊔
 using SymRCM: SymRCM
-using Test: @test, @test_broken, @testset
+using Test: @test, @test_broken, @test_throws, @testset
 
 @testset "NamedEdge" begin
     @test NamedEdge(SimpleEdge(1, 2)) == NamedEdge(1, 2)
@@ -135,6 +135,7 @@ end
         # Test Graphs.jl `getindex` syntax.
         @test g_sub == g[Vertices(["A", "B"])]
 
+        @test_throws ArgumentError edge_subgraph(g, NamedEdge.(["A" => "Z"]))
         g_sub = edge_subgraph(g, NamedEdge.(["A" => "B"]))
         @test has_vertex(g_sub, "A")
         @test has_vertex(g_sub, "B")

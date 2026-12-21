@@ -109,7 +109,14 @@ for T in (:NamedGraph, :NamedDiGraph)
         similar_dataless_graph(graph::$T) = copy(graph)
 
         function edge_subgraph_namedgraph(graph::$T, edgelist)
-            subgraph = similar_graph(graph, unique(vcat(src.(edgelist), dst.(edgelist))))
+            vs = unique(vcat(src.(edgelist), dst.(edgelist)))
+            unknown_vertices = filter(v -> !has_vertex(graph, v), vs)
+            isempty(unknown_vertices) || throw(
+                ArgumentError(
+                    "Can't take the subgraph on edges with vertices that aren't in the graph: $(unknown_vertices)."
+                )
+            )
+            subgraph = similar_graph(graph, vs)
             add_edges!(subgraph, Iterators.filter(e -> has_edge(graph, e), edgelist))
             return subgraph
         end
