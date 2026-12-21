@@ -48,7 +48,7 @@ for (T, GT) in ((:NamedGraph, :SimpleGraph), (:NamedDiGraph, :SimpleDiGraph))
         # A `$T` with the vertices, codes and vertex order of `graph` and the edges of
         # `encoded_graph`, a graph on the codes of `graph` that it takes ownership of.
         # Rebuilds the `Dictionary`, since `copy` of a `Dictionary` shares its keys.
-        function with_encoded_graph(
+        function set_encoded_graph(
                 graph::Union{NamedGraph{V}, NamedDiGraph{V}}, encoded_graph::$GT{Int}
             ) where {V}
             encoded_vertices = Dictionary{V, Int}(
@@ -57,7 +57,7 @@ for (T, GT) in ((:NamedGraph, :SimpleGraph), (:NamedDiGraph, :SimpleDiGraph))
             return $T{V}(encoded_graph, copy(graph.decoded_vertices), encoded_vertices)
         end
 
-        Base.copy(graph::$T) = with_encoded_graph(graph, copy(graph.encoded_graph))
+        Base.copy(graph::$T) = set_encoded_graph(graph, copy(graph.encoded_graph))
     end
 end
 
@@ -117,11 +117,11 @@ for T in (:NamedGraph, :NamedDiGraph)
         # Built on the codes of `graph` rather than by name.
         function bfs_tree_namedgraph(graph::$T, vertex; kwargs...)
             tree = bfs_tree(encoded_graph(graph), encoded_vertex(graph, vertex); kwargs...)
-            return with_encoded_graph(graph, tree)
+            return set_encoded_graph(graph, tree)
         end
         function dfs_tree_namedgraph(graph::$T, vertex; kwargs...)
             tree = dfs_tree(encoded_graph(graph), encoded_vertex(graph, vertex); kwargs...)
-            return with_encoded_graph(graph, tree)
+            return set_encoded_graph(graph, tree)
         end
 
         # Constructors from `AbstractSimpleGraph`.
@@ -292,10 +292,10 @@ function edge_subgraph_namedgraph(graph::NamedDiGraph, edgelist)
 end
 
 function directed_namedgraph(graph::NamedGraph)
-    return with_encoded_graph(graph, SimpleDiGraph(encoded_graph(graph)))
+    return set_encoded_graph(graph, SimpleDiGraph(encoded_graph(graph)))
 end
 function undirected_namedgraph(graph::NamedDiGraph)
-    return with_encoded_graph(graph, SimpleGraph(encoded_graph(graph)))
+    return set_encoded_graph(graph, SimpleGraph(encoded_graph(graph)))
 end
 
 # With the default `spanning_tree`, builds all the trees in one pass over the codes of
@@ -313,5 +313,5 @@ function spanning_forest(g::NamedGraph; spanning_tree = spanning_tree)
     end
     foreach(sort!, neighbor_codes)
     nedges = count(((code, parent_code),) -> parent_code != code, pairs(parents))
-    return with_encoded_graph(g, SimpleGraph(nedges, neighbor_codes))
+    return set_encoded_graph(g, SimpleGraph(nedges, neighbor_codes))
 end
