@@ -76,9 +76,10 @@ julia> (nv(f), ne(f))
 (4, 2)
 ```
 """
-function spanning_forest(
-        g::AbstractNamedGraph; spanning_tree = spanning_tree
-    )
+function spanning_forest(g::AbstractNamedGraph; spanning_tree = spanning_tree)
+    return spanning_forest_namedgraph(spanning_tree, g)
+end
+function spanning_forest_namedgraph(spanning_tree, g::AbstractNamedGraph)
     return reduce(union, (spanning_tree(subgraph(g, vs)) for vs in connected_components(g)))
 end
 

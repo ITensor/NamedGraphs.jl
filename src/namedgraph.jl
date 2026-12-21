@@ -38,26 +38,19 @@ for (T, GT) in ((:NamedGraph, :SimpleGraph), (:NamedDiGraph, :SimpleDiGraph))
             end
         end
 
-        # AbstractNamedGraph required interface.
-        encoded_graph_type(graph_type::Type{<:$T}) = $GT{Int}
-    end
-end
-
-for (T, GT) in ((:NamedGraph, :SimpleGraph), (:NamedDiGraph, :SimpleDiGraph))
-    @eval begin
-        # A `$T` with the vertices, codes and vertex order of `graph` and the edges of
-        # `encoded_graph`, a graph on the codes of `graph` that it takes ownership of.
-        # Rebuilds the `Dictionary`, since `copy` of a `Dictionary` shares its keys.
-        function set_encoded_graph(
-                graph::Union{NamedGraph{V}, NamedDiGraph{V}}, encoded_graph::$GT{Int}
-            ) where {V}
+        # Keeps the codes and the order of `vertices(graph)`, and rebuilds the
+        # `Dictionary`, since `copy` of a `Dictionary` shares its keys.
+        function Base.copy(graph::$T{V}) where {V}
             encoded_vertices = Dictionary{V, Int}(
                 collect(keys(graph.encoded_vertices)), collect(graph.encoded_vertices)
             )
-            return $T{V}(encoded_graph, copy(graph.decoded_vertices), encoded_vertices)
+            return $T{V}(
+                copy(graph.encoded_graph), copy(graph.decoded_vertices), encoded_vertices
+            )
         end
 
-        Base.copy(graph::$T) = set_encoded_graph(graph, copy(graph.encoded_graph))
+        # AbstractNamedGraph required interface.
+        encoded_graph_type(graph_type::Type{<:$T}) = $GT{Int}
     end
 end
 
@@ -114,14 +107,15 @@ for T in (:NamedGraph, :NamedDiGraph)
         # Faster than the generic `similar_graph`, which adds the edges one at a time.
         similar_graph(graph::$T) = copy(graph)
 
-        # Built on the codes of `graph` rather than by name.
+        # Built on the codes of `graph` rather than by name, so the vertices of the
+        # tree are in code order.
         function bfs_tree_namedgraph(graph::$T, vertex; kwargs...)
             tree = bfs_tree(encoded_graph(graph), encoded_vertex(graph, vertex); kwargs...)
-            return set_encoded_graph(graph, tree)
+            return NamedDiGraph(tree, graph.decoded_vertices)
         end
         function dfs_tree_namedgraph(graph::$T, vertex; kwargs...)
             tree = dfs_tree(encoded_graph(graph), encoded_vertex(graph, vertex); kwargs...)
-            return set_encoded_graph(graph, tree)
+            return NamedDiGraph(tree, graph.decoded_vertices)
         end
 
         # Constructors from `AbstractSimpleGraph`.
@@ -292,18 +286,15 @@ function edge_subgraph_namedgraph(graph::NamedDiGraph, edgelist)
 end
 
 function directed_namedgraph(graph::NamedGraph)
-    return set_encoded_graph(graph, SimpleDiGraph(encoded_graph(graph)))
+    return NamedDiGraph(SimpleDiGraph(encoded_graph(graph)), graph.decoded_vertices)
 end
 function undirected_namedgraph(graph::NamedDiGraph)
-    return set_encoded_graph(graph, SimpleGraph(encoded_graph(graph)))
+    return NamedGraph(SimpleGraph(encoded_graph(graph)), graph.decoded_vertices)
 end
 
-# With the default `spanning_tree`, builds all the trees in one pass over the codes of
-# `g` instead of one subgraph per connected component.
-function spanning_forest(g::NamedGraph; spanning_tree = spanning_tree)
-    if spanning_tree !== NamedGraphs.spanning_tree
-        return invoke(spanning_forest, Tuple{AbstractNamedGraph}, g; spanning_tree)
-    end
+# With the default `spanning_tree`, builds every tree in one pass over the codes of
+# `g` rather than one subgraph per connected component.
+function spanning_forest_namedgraph(::typeof(spanning_tree), g::NamedGraph)
     parents = bfs_forest_parents(encoded_graph(g))
     neighbor_codes = [Int[] for _ in parents]
     for (code, parent_code) in pairs(parents)
@@ -313,5 +304,5 @@ function spanning_forest(g::NamedGraph; spanning_tree = spanning_tree)
     end
     foreach(sort!, neighbor_codes)
     nedges = count(((code, parent_code),) -> parent_code != code, pairs(parents))
-    return set_encoded_graph(g, SimpleGraph(nedges, neighbor_codes))
+    return NamedGraph(SimpleGraph(nedges, neighbor_codes), g.decoded_vertices)
 end
