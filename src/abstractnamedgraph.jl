@@ -455,9 +455,8 @@ end
 
 # The leaves are found on the codes, so they come in code order rather than the order
 # of `vertices(graph)`.
-encoded_leaf_vertices(graph::AbstractNamedGraph) = leaf_vertices(encoded_graph(graph))
 function leaf_vertices(graph::AbstractNamedGraph)
-    return DecodedVertices(graph, encoded_leaf_vertices(graph))
+    return DecodedVertices(graph, leaf_vertices(encoded_graph(graph)))
 end
 
 function Graphs.degree_histogram(g::AbstractNamedGraph, degfn = degree)
