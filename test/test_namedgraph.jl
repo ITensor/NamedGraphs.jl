@@ -707,6 +707,7 @@ end
         add_edge!(g, "c" => "b")
         add_edge!(g, "b" => "d")
         @test issetequal(boundary_edges(g, ["a", "b"]), [NamedEdge("b" => "d")])
+        @test issetequal(boundary_edges(g, Set(["a", "b"])), [NamedEdge("b" => "d")])
         @test issetequal(boundary_edges(g, ["a", "b"]; dir = :in), [NamedEdge("c" => "b")])
         @test issetequal(
             boundary_edges(g, ["a", "b"]; dir = :both),

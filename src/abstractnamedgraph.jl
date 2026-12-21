@@ -1283,7 +1283,7 @@ function Graphs.connected_components(graph::AbstractNamedGraph)
 end
 
 function boundary_edges(graph::AbstractNamedGraph, subgraph_vertices; dir = :out)
-    codes = map(vertex -> encoded_vertex(graph, vertex), subgraph_vertices)
+    codes = [encoded_vertex(graph, vertex) for vertex in subgraph_vertices]
     E = edgetype(graph)
     return map(boundary_edges(encoded_graph(graph), codes; dir)) do e
         return E(decoded_vertex(graph, src(e)), decoded_vertex(graph, dst(e)))
