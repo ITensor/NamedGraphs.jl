@@ -1,4 +1,4 @@
-using Graphs: AbstractGraph, dst, src, vertices
+using Graphs: AbstractGraph, dst, src
 
 # https://en.wikipedia.org/wiki/Boundary_(graph_theory)
 """
@@ -24,11 +24,10 @@ true
 function boundary_edges(graph::AbstractGraph, subgraph_vertices; dir = :out)
     E = edgetype(graph)
     subgraph_vertices_set = Set(subgraph_vertices)
-    subgraph_complement = setdiff(Set(vertices(graph)), subgraph_vertices_set)
     boundary_es = Vector{E}()
     for subgraph_vertex in subgraph_vertices_set
         for e in incident_edges(graph, subgraph_vertex; dir)
-            if src(e) ∈ subgraph_complement || dst(e) ∈ subgraph_complement
+            if src(e) ∉ subgraph_vertices_set || dst(e) ∉ subgraph_vertices_set
                 push!(boundary_es, e)
             end
         end
@@ -41,14 +40,10 @@ end
 function inner_boundary_vertices(graph::AbstractGraph, subgraph_vertices; dir = :out)
     V = vertextype(graph)
     subgraph_vertices_set = Set(subgraph_vertices)
-    subgraph_complement = setdiff(Set(vertices(graph)), subgraph_vertices_set)
     inner_boundary_vs = Vector{V}()
     for subgraph_vertex in subgraph_vertices_set
-        for subgraph_vertex_neighbor in _neighbors(graph, subgraph_vertex; dir)
-            if subgraph_vertex_neighbor ∈ subgraph_complement
-                push!(inner_boundary_vs, subgraph_vertex)
-                break
-            end
+        if any(∉(subgraph_vertices_set), _neighbors(graph, subgraph_vertex; dir))
+            push!(inner_boundary_vs, subgraph_vertex)
         end
     end
     return inner_boundary_vs
@@ -59,11 +54,10 @@ end
 function outer_boundary_vertices(graph::AbstractGraph, subgraph_vertices; dir = :out)
     V = vertextype(graph)
     subgraph_vertices_set = Set(subgraph_vertices)
-    subgraph_complement = setdiff(Set(vertices(graph)), subgraph_vertices_set)
     outer_boundary_vs = Set{V}()
     for subgraph_vertex in subgraph_vertices_set
-        for subgraph_vertex_neighbor in _neighbors(graph, subgraph_vertex; dir)
-            if subgraph_vertex_neighbor ∈ subgraph_complement
+        foreach(_neighbors(graph, subgraph_vertex; dir)) do subgraph_vertex_neighbor
+            if subgraph_vertex_neighbor ∉ subgraph_vertices_set
                 push!(outer_boundary_vs, subgraph_vertex_neighbor)
             end
         end

@@ -56,11 +56,14 @@ end
 for T in (:NamedGraph, :NamedDiGraph)
     @eval begin
         encoded_graph(graph::$T) = graph.encoded_graph
+        function get_encoded_vertex(graph::$T, vertex, default)
+            return get(graph.encoded_vertices, vertex, default)
+        end
         function encoded_vertex(graph::$T, vertex)
             # A single lookup, so that checking membership costs nothing when the
             # vertex is there. Indexing directly would report a missing vertex as a
             # `convert` error from inside Dictionaries.jl.
-            code = get(graph.encoded_vertices, vertex, nothing)
+            code = get_encoded_vertex(graph, vertex, nothing)
             isnothing(code) &&
                 throw(ArgumentError("$(repr(vertex)) is not a vertex of the graph."))
             return code
@@ -69,15 +72,6 @@ for T in (:NamedGraph, :NamedDiGraph)
 
         Graphs.vertices(graph::$T) = keys(graph.encoded_vertices)
         Graphs.has_vertex(graph::$T, vertex) = haskey(graph.encoded_vertices, vertex)
-
-        # One lookup per endpoint, rather than checking membership and then encoding.
-        function Graphs.has_edge(graph::$T, edge::AbstractNamedEdge)
-            s = get(graph.encoded_vertices, src(edge), 0)
-            iszero(s) && return false
-            d = get(graph.encoded_vertices, dst(edge), 0)
-            iszero(d) && return false
-            return has_edge(encoded_graph(graph), s, d)
-        end
 
         function Graphs.add_vertex!(graph::$T, vertex)
             has_vertex(graph, vertex) && return false
@@ -90,8 +84,8 @@ for T in (:NamedGraph, :NamedDiGraph)
         end
 
         function Graphs.rem_vertex!(graph::$T, vertex)
-            has_vertex(graph, vertex) || return false
-            code = encoded_vertex(graph, vertex)
+            code = get_encoded_vertex(graph, vertex, nothing)
+            isnothing(code) && return false
             # `rem_vertex!` on an `AbstractSimpleGraph` moves the last vertex into
             # the removed slot, so mirror that reassignment in the vertex-code maps.
             rem_vertex!(encoded_graph(graph), code)
@@ -103,6 +97,9 @@ for T in (:NamedGraph, :NamedDiGraph)
             end
             return true
         end
+
+        # Faster than the generic `similar_graph`, which adds the edges one at a time.
+        similar_graph(graph::$T) = copy(graph)
 
         # Constructors from `AbstractSimpleGraph`.
         function $T{V}(simple_graph::AbstractSimpleGraph) where {V}
@@ -241,7 +238,7 @@ end
 for T in (:NamedGraph, :NamedDiGraph)
     @eval function induced_subgraph_namedgraph(graph::$T, subvertices)
         subvertices = to_vertices(graph, subvertices)
-        codes = Int[get(graph.encoded_vertices, v, 0) for v in subvertices]
+        codes = Int[get_encoded_vertex(graph, v, 0) for v in subvertices]
         if any(iszero, codes)
             unknown_vertices = [v for v in subvertices if !has_vertex(graph, v)]
             throw(

@@ -1,9 +1,9 @@
 using Dictionaries: Dictionary, Indices, dictionary
 using Graphs: Graphs, AbstractEdge, AbstractGraph, AbstractSimpleGraph, IsDirected,
-    SimpleDiGraph, SimpleGraph, a_star, add_edge!, degree, dfs_tree, eccentricity, edges,
-    edgetype, has_edge, has_vertex, indegree, induced_subgraph, inneighbors, is_connected,
-    is_cyclic, is_directed, is_tree, ne, neighbors, nv, outdegree, outneighbors, vertices,
-    weights, Δ
+    SimpleDiGraph, SimpleGraph, a_star, add_edge!, all_neighbors, degree, dfs_tree,
+    eccentricity, edges, edgetype, has_edge, has_vertex, indegree, induced_subgraph,
+    inneighbors, is_connected, is_cyclic, is_directed, is_tree, ne, neighbors, nv,
+    outdegree, outneighbors, vertices, weights, Δ
 using SimpleTraits: SimpleTraits, @traitfn, Not
 using SplitApplyCombine: groupfind
 

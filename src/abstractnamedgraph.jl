@@ -51,6 +51,13 @@ julia> decoded_vertex(g, 2)
 encoded_vertex(graph::AbstractNamedGraph, vertex) = not_implemented()
 encoded_vertex(graph::AbstractSimpleGraph, vertex) = vertex
 
+# The code of `vertex` in `graph`, or `default` if it is not a vertex of `graph`. A
+# subtype that stores its codes in a dictionary can overload it to look `vertex` up
+# once rather than twice.
+function get_encoded_vertex(graph::AbstractNamedGraph, vertex, default)
+    return has_vertex(graph, vertex) ? encoded_vertex(graph, vertex) : default
+end
+
 """
     decoded_vertex(graph::AbstractNamedGraph, code::Integer)
 
@@ -667,9 +674,11 @@ end
 
 function Graphs.add_edge!(graph::AbstractNamedGraph, edge)
     e = edgetype(graph)(edge)
-    has_vertex(graph, src(e)) || return false
-    has_vertex(graph, dst(e)) || return false
-    return add_edge!(encoded_graph(graph), encoded_edge(graph, e))
+    s = get_encoded_vertex(graph, src(e), nothing)
+    isnothing(s) && return false
+    d = get_encoded_vertex(graph, dst(e), nothing)
+    isnothing(d) && return false
+    return add_edge!(encoded_graph(graph), edgetype(encoded_graph(graph))(s, d))
 end
 Graphs.add_edge!(g::AbstractNamedGraph, src, dst) = add_edge!(g, edgetype(g)(src, dst))
 
@@ -982,9 +991,11 @@ end
 
 function Graphs.rem_edge!(graph::AbstractNamedGraph, edge)
     e = edgetype(graph)(edge)
-    has_vertex(graph, src(e)) || return false
-    has_vertex(graph, dst(e)) || return false
-    return rem_edge!(encoded_graph(graph), encoded_edge(graph, e))
+    s = get_encoded_vertex(graph, src(e), nothing)
+    isnothing(s) && return false
+    d = get_encoded_vertex(graph, dst(e), nothing)
+    isnothing(d) && return false
+    return rem_edge!(encoded_graph(graph), edgetype(encoded_graph(graph))(s, d))
 end
 
 """
@@ -1153,12 +1164,11 @@ end
 end
 
 function Graphs.has_edge(graph::AbstractNamedGraph, edge::AbstractNamedEdge)
-    has_vertex(graph, src(edge)) || return false
-    has_vertex(graph, dst(edge)) || return false
-    return has_edge(
-        encoded_graph(graph), encoded_vertex(graph, src(edge)),
-        encoded_vertex(graph, dst(edge))
-    )
+    s = get_encoded_vertex(graph, src(edge), nothing)
+    isnothing(s) && return false
+    d = get_encoded_vertex(graph, dst(edge), nothing)
+    isnothing(d) && return false
+    return has_edge(encoded_graph(graph), s, d)
 end
 
 # handles two-argument edge constructors like src,dst
@@ -1196,17 +1206,22 @@ function Graphs.has_path(
     return has_path_namedgraph(graph, source, destination, exclude_vertices)
 end
 
-function Base.union(graph1::AbstractNamedGraph, graph2::AbstractNamedGraph)
-    union_vertices = union(vertices(graph1), vertices(graph2))
-    union_graph = similar_graph(graph1, union_vertices)
-
-    for e in edges(graph1)
-        add_edge!(union_graph, e)
+function Base.union!(graph1::AbstractNamedGraph, graph2::AbstractNamedGraph)
+    for v in vertices(graph2)
+        add_vertex!(graph1, v)
     end
     for e in edges(graph2)
-        add_edge!(union_graph, e)
+        add_edge!(graph1, e)
     end
-    return union_graph
+    return graph1
+end
+
+function Base.union(graph1::AbstractNamedGraph, graph2::AbstractNamedGraph)
+    V = promote_type(vertextype(graph1), vertextype(graph2))
+    # `convert_vertextype` returns `graph1` itself when the type already matches.
+    union_graph =
+        V == vertextype(graph1) ? similar_graph(graph1) : convert_vertextype(V, graph1)
+    return union!(union_graph, graph2)
 end
 
 function Base.union(
