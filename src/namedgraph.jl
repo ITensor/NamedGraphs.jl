@@ -109,16 +109,20 @@ for T in (:NamedGraph, :NamedDiGraph)
         similar_dataless_graph(graph::$T) = copy(graph)
 
         function edge_subgraph_namedgraph(graph::$T, edgelist)
-            vs = unique(vcat(src.(edgelist), dst.(edgelist)))
-            unknown_vertices = filter(v -> !has_vertex(graph, v), vs)
-            isempty(unknown_vertices) || throw(
-                ArgumentError(
-                    "Can't take the subgraph on edges with vertices that aren't in the graph: $(unknown_vertices)."
-                )
-            )
-            subgraph = similar_graph(graph, vs)
-            add_edges!(subgraph, Iterators.filter(e -> has_edge(graph, e), edgelist))
-            return subgraph
+            g = encoded_graph(graph)
+            encoded_edges = [encoded_edge(graph, e) for e in edgelist]
+            # The codes of the vertices in order of first appearance, sources first.
+            codes, positions = Int[], zeros(Int, nv(g))
+            for code in Iterators.flatten((src.(encoded_edges), dst.(encoded_edges)))
+                iszero(positions[code]) || continue
+                push!(codes, code)
+                positions[code] = length(codes)
+            end
+            subgraph = typeof(g)(length(codes))
+            for e in encoded_edges
+                has_edge(g, e) && add_edge!(subgraph, positions[src(e)], positions[dst(e)])
+            end
+            return $T(subgraph, graph.decoded_vertices[codes])
         end
 
         # Built on the codes of `graph` rather than by name, so the vertices of the
@@ -300,8 +304,10 @@ function undirected_namedgraph(graph::NamedDiGraph)
 end
 
 # The forest on the vertices of `g` with an edge from each vertex to its parent in
-# `parents`, given by code, in which each root is its own parent.
-function forest_from_parents(g::NamedGraph, parents)
+# `parents`, given by code, in which each root is its own parent. It has the codes of
+# `g`, so it copies the vertex maps of `g` and owns its new encoded graph rather than
+# copying that and rebuilding the maps.
+function forest_from_parents(g::NamedGraph{V}, parents) where {V}
     neighbor_codes = [Int[] for _ in parents]
     for (code, parent_code) in pairs(parents)
         parent_code == code && continue
@@ -310,7 +316,8 @@ function forest_from_parents(g::NamedGraph, parents)
     end
     foreach(sort!, neighbor_codes)
     nedges = count(((code, parent_code),) -> parent_code != code, pairs(parents))
-    return NamedGraph(SimpleGraph(nedges, neighbor_codes), g.decoded_vertices)
+    encoded_forest = SimpleGraph(nedges, neighbor_codes)
+    return NamedGraph{V}(encoded_forest, copy(g.decoded_vertices), copy(g.encoded_vertices))
 end
 
 # Without a `spanning_tree` function, builds every tree in one pass over the codes of
