@@ -358,9 +358,9 @@ are the out-neighbors, following the Graphs.jl convention. `inneighbors`,
 `outneighbors`, and `all_neighbors` select the other directions and behave the
 same way in every other respect.
 
-For a `NamedGraph` or `NamedDiGraph` the result is a read-only view of the graph's
-storage rather than a copy, so it is invalidated by modifying the graph. `collect`
-it first to hold on to it across a modification.
+The result may be a view of the graph's data, so it should only be read, not
+modified, and modifying the graph can invalidate it. `collect` it to keep the
+neighbors across a modification of the graph.
 
 # Examples
 
