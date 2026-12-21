@@ -334,13 +334,30 @@ Graphs.edges(graph::AbstractNamedGraph) = NamedEdgeIter(graph)
 # Subtypes override the hook rather than the Graphs.jl function, so they never
 # add a method to a function upstream also defines on `::Integer` and never need
 # an `::Integer` disambiguator of their own.
+# The vertices of `graph` with the codes `codes`, decoded as they are read.
+struct DecodedVertices{V, G <: AbstractGraph{V}, Codes <: AbstractVector{<:Integer}} <:
+    AbstractVector{V}
+    graph::G
+    codes::Codes
+end
+# Leave out the types of the graph and of the codes, which are implementation details.
+function Base.showarg(io::IO, vs::DecodedVertices{V}, toplevel) where {V}
+    show(io, DecodedVertices)
+    return print(io, "{", V, "}")
+end
+Base.size(vs::DecodedVertices) = size(vs.codes)
+Base.IndexStyle(::Type{<:DecodedVertices}) = IndexLinear()
+Base.@propagate_inbounds function Base.getindex(vs::DecodedVertices, i::Int)
+    return decoded_vertex(vs.graph, vs.codes[i])
+end
+
 for f in [:outneighbors, :inneighbors, :all_neighbors, :neighbors]
     f_namedgraph = Symbol(f, :_namedgraph)
     @eval begin
         function $f_namedgraph(graph::AbstractNamedGraph, vertex)
             encoded_neighbors =
                 Graphs.$f(encoded_graph(graph), encoded_vertex(graph, vertex))
-            return map(c -> decoded_vertex(graph, c), encoded_neighbors)
+            return DecodedVertices(graph, encoded_neighbors)
         end
 
         Graphs.$f(graph::AbstractNamedGraph, vertex) = $f_namedgraph(graph, vertex)
@@ -358,6 +375,10 @@ are the out-neighbors, following the Graphs.jl convention. `inneighbors`,
 `outneighbors`, and `all_neighbors` select the other directions and behave the
 same way in every other respect.
 
+The result may be a view of the graph's data, so it should only be read, not
+modified, and modifying the graph can invalidate it. `collect` it to keep the
+neighbors across a modification of the graph.
+
 # Examples
 
 ```jldoctest
@@ -368,15 +389,15 @@ julia> using NamedGraphs: NamedDiGraph
 julia> g = NamedDiGraph(path_digraph(3), ["a", "b", "c"]);
 
 julia> neighbors(g, "b")
-1-element Vector{String}:
+1-element NamedGraphs.DecodedVertices{String}:
  "c"
 
 julia> inneighbors(g, "b")
-1-element Vector{String}:
+1-element NamedGraphs.DecodedVertices{String}:
  "a"
 
 julia> all_neighbors(g, "b")
-2-element Vector{String}:
+2-element NamedGraphs.DecodedVertices{String}:
  "a"
  "c"
 ```

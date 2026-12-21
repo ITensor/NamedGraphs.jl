@@ -23,12 +23,12 @@ function decorate_graph_vertices(
     g_dec = copy(g)
     vs = vertices(g_dec)
     for v in vs
-        vneighbors = neighbors(g_dec, v)
         dec = vertex_map(v)
         dec = rename_vertices(vdec -> (vdec, v), dec)
+        dec_edges = [first(vertices(dec)) => vn for vn in neighbors(g_dec, v)]
         g_dec = union(g_dec, dec)
         rem_vertex!(g_dec, v)
-        add_edges!(g_dec, [first(vertices(dec)) => vn for vn in vneighbors])
+        add_edges!(g_dec, dec_edges)
     end
     return g_dec
 end
