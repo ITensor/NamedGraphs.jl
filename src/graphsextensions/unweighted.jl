@@ -187,16 +187,19 @@ function bfs_farthest!(dists, queue, graph::AbstractGraph, source::Integer)
 end
 
 # The parents in a breadth-first spanning forest of the undirected `graph`, with each
-# vertex its own parent at the roots. Each tree is rooted at the vertex farthest from
-# the vertex farthest from the first vertex of its component, as in
-# `default_root_vertex`.
-function bfs_forest_parents(graph::AbstractGraph{T}) where {T}
+# vertex its own parent at the roots. With `search_roots`, each tree is rooted at the
+# vertex farthest from the vertex farthest from the first vertex of its component, as in
+# `default_root_vertex`, and otherwise at that first vertex.
+function bfs_forest_parents(graph::AbstractGraph{T}; search_roots = true) where {T}
     dists = fill(-1, nv(graph))
     parents = zeros(T, nv(graph))
     queue = T[]
     for s in vertices(graph)
         iszero(parents[s]) || continue
-        root = bfs_farthest!(dists, queue, graph, bfs_farthest!(dists, queue, graph, s))
+        root = s
+        if search_roots
+            root = bfs_farthest!(dists, queue, graph, bfs_farthest!(dists, queue, graph, s))
+        end
         bfs!(dists, queue, graph, root, parents)
         dists[queue] .= -1
     end

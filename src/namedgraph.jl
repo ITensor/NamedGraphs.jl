@@ -332,7 +332,10 @@ function forest_cover_namedgraph(::Nothing, g::NamedGraph)
     g_reduced = copy(g)
     forests = typeof(g)[]
     while ne(g_reduced) > 0
-        forest = spanning_forest(g_reduced)
+        # A cover only partitions the edges, so its trees are rooted wherever the search
+        # starts rather than at a default root.
+        parents = bfs_forest_parents(encoded_graph(g_reduced); search_roots = false)
+        forest = forest_from_parents(g_reduced, parents)
         for e in edges(encoded_graph(forest))
             rem_edge!(encoded_graph(g_reduced), e)
         end
