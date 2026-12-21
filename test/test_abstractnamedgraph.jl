@@ -396,6 +396,24 @@ end
     @test_throws ArgumentError steiner_tree(NamedGraph(["a", "b"]), ["a", "b"])
 end
 
+@testset "NamedGraph copy, membership and subgraphs" begin
+    g = named_grid((3, 3))
+    Graphs.rem_vertex!(g, (1, 1))
+    h = copy(g)
+    @test h == g
+    @test collect(vertices(h)) == collect(vertices(g))
+    Graphs.add_vertex!(h, (9, 9))
+    @test has_vertex(h, (9, 9))
+    @test !has_vertex(g, (9, 9))
+    @test !has_edge(g, (1, 1) => (1, 2))
+    @test has_edge(g, (2, 1) => (2, 2))
+    s = subgraph(g, [(2, 2), (2, 1), (3, 3)])
+    @test collect(vertices(s)) == [(2, 2), (2, 1), (3, 3)]
+    @test ne(s) == 1
+    @test has_edge(s, (2, 1) => (2, 2))
+    @test_throws ArgumentError subgraph(g, [(1, 1)])
+end
+
 @testset "AbstractNamedGraph add_vertices/rem_vertices copy" begin
     g = named_path_graph(3)
     added = add_vertices(g, [4, 5])

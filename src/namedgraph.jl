@@ -1,7 +1,7 @@
 using Dictionaries: Dictionary
 using Graphs.SimpleGraphs: AbstractSimpleGraph, SimpleDiGraph, SimpleGraph
-using Graphs: Graphs, AbstractGraph, IsDirected, add_edge!, add_vertex!, edgetype, has_edge,
-    is_directed, outneighbors, rem_vertex!, vertices
+using Graphs: Graphs, AbstractGraph, IsDirected, add_edge!, add_vertex!, dst, edgetype,
+    has_edge, has_vertex, is_directed, outneighbors, rem_vertex!, src, vertices
 using SimpleTraits: SimpleTraits, @traitfn, Not
 
 to_vertices(graph, vertices) = _to_vertices(graph, vertices)
@@ -28,6 +28,24 @@ for (T, GT) in ((:NamedGraph, :SimpleGraph), (:NamedDiGraph, :SimpleDiGraph))
                     Dictionary{V, Int}(copy(decoded_vertices), eachindex(decoded_vertices))
                 return new{V}(encoded_graph, decoded_vertices, encoded_vertices)
             end
+            # Takes ownership of its arguments, which must already agree.
+            function $T{V}(
+                    encoded_graph::$GT{Int}, decoded_vertices::Vector{V},
+                    encoded_vertices::Dictionary{V, Int}
+                ) where {V}
+                return new{V}(encoded_graph, decoded_vertices, encoded_vertices)
+            end
+        end
+
+        # Keeps the codes and the order of `vertices(graph)`, and rebuilds the
+        # `Dictionary`, since `copy` of a `Dictionary` shares its keys.
+        function Base.copy(graph::$T{V}) where {V}
+            encoded_vertices = Dictionary{V, Int}(
+                collect(keys(graph.encoded_vertices)), collect(graph.encoded_vertices)
+            )
+            return $T{V}(
+                copy(graph.encoded_graph), copy(graph.decoded_vertices), encoded_vertices
+            )
         end
 
         # AbstractNamedGraph required interface.
@@ -50,11 +68,19 @@ for T in (:NamedGraph, :NamedDiGraph)
         decoded_vertex(graph::$T, code::Integer) = graph.decoded_vertices[code]
 
         Graphs.vertices(graph::$T) = keys(graph.encoded_vertices)
+        Graphs.has_vertex(graph::$T, vertex) = haskey(graph.encoded_vertices, vertex)
+
+        # One lookup per endpoint, rather than checking membership and then encoding.
+        function Graphs.has_edge(graph::$T, edge::AbstractNamedEdge)
+            s = get(graph.encoded_vertices, src(edge), 0)
+            iszero(s) && return false
+            d = get(graph.encoded_vertices, dst(edge), 0)
+            iszero(d) && return false
+            return has_edge(encoded_graph(graph), s, d)
+        end
 
         function Graphs.add_vertex!(graph::$T, vertex)
-            if vertex ∈ vertices(graph)
-                return false
-            end
+            has_vertex(graph, vertex) && return false
             # `add_vertex!` on the encoded graph fails if the code type is out of
             # space, which must not leave a name mapped to a nonexistent code.
             add_vertex!(encoded_graph(graph)) || return false
@@ -64,9 +90,7 @@ for T in (:NamedGraph, :NamedDiGraph)
         end
 
         function Graphs.rem_vertex!(graph::$T, vertex)
-            if vertex ∉ vertices(graph)
-                return false
-            end
+            has_vertex(graph, vertex) || return false
             code = encoded_vertex(graph, vertex)
             # `rem_vertex!` on an `AbstractSimpleGraph` moves the last vertex into
             # the removed slot, so mirror that reassignment in the vertex-code maps.
@@ -183,6 +207,56 @@ function rename_vertices(f::Function, g::AbstractSimpleGraph)
     return error(
         "Can't rename the vertices of a graph of type `$(typeof(g)) <: AbstractSimpleGraph`, try converting to a named graph."
     )
+end
+
+# The subgraph induced by the vertices `codes`, whose `k`th vertex is `codes[k]`. Unlike
+# `Graphs.induced_subgraph` this does not go through a `Dict` or add the edges one by one.
+function induced_encoded_subgraph(graph::SimpleGraph{Int}, codes::Vector{Int})
+    position = zeros(Int, nv(graph))
+    for (k, code) in enumerate(codes)
+        iszero(position[code]) ||
+            throw(ArgumentError("Vertices in subgraph list must be unique"))
+        position[code] = k
+    end
+    fadjlist = Vector{Vector{Int}}(undef, length(codes))
+    # A self-loop is listed once in its vertex's neighbors, other edges once at each end.
+    nlistings, nselfloops = 0, 0
+    for (k, code) in enumerate(codes)
+        neighbors_k = Int[]
+        for neighbor in outneighbors(graph, code)
+            p = position[neighbor]
+            iszero(p) && continue
+            push!(neighbors_k, p)
+            nselfloops += p == k
+        end
+        nlistings += length(neighbors_k)
+        fadjlist[k] = sort!(neighbors_k)
+    end
+    return SimpleGraph{Int}((nlistings + nselfloops) ÷ 2, fadjlist)
+end
+function induced_encoded_subgraph(graph::SimpleDiGraph{Int}, codes::Vector{Int})
+    return first(Graphs.induced_subgraph(graph, codes))
+end
+
+for T in (:NamedGraph, :NamedDiGraph)
+    @eval function induced_subgraph_namedgraph(graph::$T, subvertices)
+        subvertices = to_vertices(graph, subvertices)
+        codes = Int[get(graph.encoded_vertices, v, 0) for v in subvertices]
+        if any(iszero, codes)
+            unknown_vertices = [v for v in subvertices if !has_vertex(graph, v)]
+            throw(
+                ArgumentError(
+                    "Can't take the subgraph induced by vertices that aren't in the graph: $(unknown_vertices)."
+                )
+            )
+        end
+        V = eltype(subvertices)
+        subgraph = $T{V}(
+            induced_encoded_subgraph(encoded_graph(graph), codes),
+            collect(V, subvertices)
+        )
+        return subgraph, nothing
+    end
 end
 
 directed_graph_type(::Type{<:NamedGraph{V}}) where {V} = NamedDiGraph{V}
