@@ -54,6 +54,19 @@ function tree_eccentricities(tree::AbstractGraph)
     return max.(dists_u, dists_v)
 end
 
+# The center of the undirected `tree`: the one or two middle vertices of a longest path.
+function tree_center(tree::AbstractGraph{T}) where {T}
+    dists, queue, parents = fill(-1, nv(tree)), T[], zeros(T, nv(tree))
+    u = bfs_farthest!(dists, queue, tree, first(vertices(tree)))
+    bfs!(dists, queue, tree, u, parents)
+    path = [last(queue)]
+    while last(path) != u
+        push!(path, parents[last(path)])
+    end
+    d = length(path) - 1
+    return sort!(unique!([path[d ÷ 2 + 1], path[(d + 1) ÷ 2 + 1]]))
+end
+
 # `Graphs.steiner_tree` with breadth-first searches from the terminals in place of its
 # Dijkstra searches.
 function unweighted_steiner_tree(
@@ -130,8 +143,9 @@ end
 
 # Breadth-first search from `source` that records distances in `dists` (`-1` for
 # vertices not yet reached) and, if given, the search tree in `parents`. The vertices
-# it reaches are left in `queue`, level by level. Each level is sorted before it is
-# expanded, as in `Graphs.bfs_parents`, so the tree is the one `Graphs.bfs_tree` gives.
+# it reaches are left in `queue`, level by level. With `parents`, each level is sorted
+# before it is expanded, as in `Graphs.bfs_parents`, so the tree is the one
+# `Graphs.bfs_tree` gives. The distances do not depend on the order.
 function bfs!(dists, queue, graph::AbstractGraph, source::Integer, parents = nothing)
     empty!(queue)
     push!(queue, source)
@@ -140,7 +154,7 @@ function bfs!(dists, queue, graph::AbstractGraph, source::Integer, parents = not
     head = 1
     level_end = 1
     while head <= length(queue)
-        if head > level_end
+        if !isnothing(parents) && head > level_end
             sort!(view(queue, head:length(queue)))
             level_end = length(queue)
         end

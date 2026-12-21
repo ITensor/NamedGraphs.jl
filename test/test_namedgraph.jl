@@ -1,5 +1,5 @@
 using Dictionaries: Dictionary, Indices
-using Graphs.SimpleGraphs: SimpleDiGraph, SimpleEdge
+using Graphs.SimpleGraphs: SimpleDiGraph, SimpleEdge, SimpleGraph
 using Graphs: Edge, a_star, add_edge!, add_vertex!, adjacency_matrix,
     bellman_ford_shortest_paths, bfs_parents, bfs_tree, boruvka_mst, center,
     common_neighbors, connected_components, degree, degree_histogram,
@@ -13,13 +13,13 @@ using Graphs: Edge, a_star, add_edge!, add_vertex!, adjacency_matrix,
 using GraphsFlows: GraphsFlows
 using NamedGraphs: AbstractNamedEdge, NamedDiGraph, NamedEdge, NamedGraph, Vertices,
     boundary_edges, boundary_vertices, convert_vertextype, degrees, dijkstra_mst,
-    dijkstra_parents, dijkstra_tree, eccentricities, edge_subgraph, has_vertices,
-    incident_edges, indegrees, inner_boundary_vertices, mincut_partitions,
+    dijkstra_parents, dijkstra_tree, eccentricities, edge_subgraph, encoded_graph,
+    has_vertices, incident_edges, indegrees, inner_boundary_vertices, mincut_partitions,
     named_binary_tree, named_grid, named_hexagonal_lattice_graph, named_path_graph,
     outdegrees, outer_boundary_vertices, permute_vertices, rename_vertices, subgraph,
     symrcm_perm, symrcm_permute, vertextype, ⊔
 using SymRCM: SymRCM
-using Test: @test, @test_broken, @testset
+using Test: @test, @test_broken, @test_throws, @testset
 
 @testset "NamedEdge" begin
     @test NamedEdge(SimpleEdge(1, 2)) == NamedEdge(1, 2)
@@ -80,6 +80,23 @@ end
         rem_vertex!(g, "E")
         @test !has_vertex(g, "E")
 
+        # Removing vertices keeps the same edges as removing them from the underlying
+        # simple graph, including self-loops and edges to the last vertex.
+        names = ["A", "B", "C", "D", "E"]
+        for (G, NG) in ((SimpleGraph, NamedGraph), (SimpleDiGraph, NamedDiGraph))
+            simple_graph = G(5)
+            for (s, d) in [(1, 2), (2, 3), (3, 5), (5, 1), (2, 5), (5, 5), (4, 4), (5, 4)]
+                add_edge!(simple_graph, s, d)
+            end
+            for v in [2, 4, 5, 1]
+                g = NG(simple_graph, names)
+                h = copy(simple_graph)
+                rem_vertex!(g, names[v])
+                rem_vertex!(h, v)
+                @test encoded_graph(g) == h
+            end
+        end
+
         g = NamedGraph(grid((4,)), ["A", "B", "C", "D"])
         for gc in (NamedGraph(g), convert(NamedGraph, g))
             @test gc == g
@@ -118,6 +135,7 @@ end
         # Test Graphs.jl `getindex` syntax.
         @test g_sub == g[Vertices(["A", "B"])]
 
+        @test_throws ArgumentError edge_subgraph(g, NamedEdge.(["A" => "Z"]))
         g_sub = edge_subgraph(g, NamedEdge.(["A" => "B"]))
         @test has_vertex(g_sub, "A")
         @test has_vertex(g_sub, "B")
@@ -707,6 +725,7 @@ end
         add_edge!(g, "c" => "b")
         add_edge!(g, "b" => "d")
         @test issetequal(boundary_edges(g, ["a", "b"]), [NamedEdge("b" => "d")])
+        @test issetequal(boundary_edges(g, Set(["a", "b"])), [NamedEdge("b" => "d")])
         @test issetequal(boundary_edges(g, ["a", "b"]; dir = :in), [NamedEdge("c" => "b")])
         @test issetequal(
             boundary_edges(g, ["a", "b"]; dir = :both),
