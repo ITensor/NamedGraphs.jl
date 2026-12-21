@@ -1,14 +1,14 @@
 using Dictionaries: Dictionary
 using Graphs: Graphs, AbstractGraph, DiGraph, Graph, SimpleDiGraph, SimpleEdge, SimpleGraph,
-    a_star, add_edge!, bellman_ford_shortest_paths, common_neighbors,
+    a_star, add_edge!, bellman_ford_shortest_paths, center, common_neighbors,
     desopo_pape_shortest_paths, dijkstra_shortest_paths, eccentricity, edges, edgetype,
-    floyd_warshall_shortest_paths, grid, has_edge, has_path, has_vertex,
+    floyd_warshall_shortest_paths, grid, has_edge, has_path, has_vertex, is_tree,
     johnson_shortest_paths, ne, nv, path_graph, rem_edge!, spfa_shortest_paths,
     steiner_tree, vertices, weights, yen_k_shortest_paths
 using NamedGraphs: NamedGraphs, AbstractNamedGraph, NamedDiGraph, NamedEdge, NamedGraph,
-    add_vertices, eccentricities, edgeless_graph, empty_graph, encoded_graph, named_grid,
-    named_path_graph, rem_vertices, rename_vertices, similar_dataless_graph, similar_graph,
-    subgraph
+    add_vertices, eccentricities, edgeless_graph, empty_graph, encoded_graph,
+    named_comb_tree, named_grid, named_path_graph, rem_vertices, rename_vertices,
+    similar_dataless_graph, similar_graph, spanning_tree, subgraph
 using Test: @test, @test_throws, @testset
 
 # A callable that is not a `Function`, to check that heuristics are not
@@ -375,6 +375,43 @@ end
     @test (1, 1) ∈ vertices(tree)
     @test (2, 2) ∈ vertices(tree)
     @test ne(tree) == nv(tree) - 1
+end
+
+@testset "AbstractNamedGraph unit weights agree with explicit ones" begin
+    # Default weights take breadth-first searches, explicit ones take Dijkstra's.
+    for g in
+        (named_grid((5, 4)), spanning_tree(named_grid((5, 4))), named_comb_tree((3, 3)))
+        unit = Dictionary(Tuple.(Pair.(collect(edges(g)))), ones(Int, ne(g)))
+        vs = collect(vertices(g))
+        @test eccentricities(g) == eccentricities(g, vertices(g), unit)
+        @test center(g) == center(g, unit)
+        @test length(a_star(g, first(vs), last(vs))) ==
+            length(a_star(g, first(vs), last(vs), unit))
+        terminals = vs[[1, 7, end]]
+        tree = steiner_tree(g, terminals)
+        @test is_tree(tree)
+        @test all(t -> has_vertex(tree, t), terminals)
+    end
+    @test isempty(a_star(NamedGraph(["a", "b"]), "a", "b"))
+    @test_throws ArgumentError steiner_tree(NamedGraph(["a", "b"]), ["a", "b"])
+end
+
+@testset "NamedGraph copy, membership and subgraphs" begin
+    g = named_grid((3, 3))
+    Graphs.rem_vertex!(g, (1, 1))
+    h = copy(g)
+    @test h == g
+    @test collect(vertices(h)) == collect(vertices(g))
+    Graphs.add_vertex!(h, (9, 9))
+    @test has_vertex(h, (9, 9))
+    @test !has_vertex(g, (9, 9))
+    @test !has_edge(g, (1, 1) => (1, 2))
+    @test has_edge(g, (2, 1) => (2, 2))
+    s = subgraph(g, [(2, 2), (2, 1), (3, 3)])
+    @test collect(vertices(s)) == [(2, 2), (2, 1), (3, 3)]
+    @test ne(s) == 1
+    @test has_edge(s, (2, 1) => (2, 2))
+    @test_throws ArgumentError subgraph(g, [(1, 1)])
 end
 
 @testset "AbstractNamedGraph add_vertices/rem_vertices copy" begin
