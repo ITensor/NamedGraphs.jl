@@ -1,4 +1,4 @@
-using Graphs: Graphs, dijkstra_shortest_paths, is_directed, is_tree, weights
+using Graphs: Graphs, dijkstra_shortest_paths, is_directed, is_tree, nv, weights
 
 # The distances from the vertex `code` of the encoded graph `graph`.
 encoded_dists(graph, code, distmx) = dijkstra_shortest_paths(graph, code, distmx).dists
@@ -46,22 +46,29 @@ function Graphs.eccentricity(graph::AbstractNamedGraph, vertex::AbstractMatrix)
     return eccentricity_namedgraph(graph, vertex, weights(graph))
 end
 
-# On an undirected tree with unit weights, every eccentricity comes from three searches.
+# With unit weights, one breadth-first search per vertex sharing its work arrays, or on an
+# undirected tree three searches in all.
 function eccentricities(graph::AbstractNamedGraph, vs, distmx::Graphs.DefaultDistance)
-    if is_directed(graph) || !is_tree(encoded_graph(graph))
-        return map(vertex -> eccentricity(graph, vertex, distmx), vs)
+    g = encoded_graph(graph)
+    if !is_directed(graph) && is_tree(g)
+        tree_eccs = tree_eccentricities(g)
+        return map(vertex -> tree_eccs[encoded_vertex(graph, vertex)], vs)
     end
-    tree_eccs = tree_eccentricities(encoded_graph(graph))
-    return map(vertex -> tree_eccs[encoded_vertex(graph, vertex)], vs)
+    dists, queue = fill(-1, nv(g)), eltype(g)[]
+    return map(vs) do vertex
+        bfs!(dists, queue, g, encoded_vertex(graph, vertex))
+        e = length(queue) == nv(g) ? dists[last(queue)] : typemax(Int)
+        dists[queue] .= -1
+        e == typemax(e) && @warn("Infinite path length detected for vertex $vertex")
+        return e
+    end
 end
 
 function eccentricities_center(eccentricities)
-    rad = eccentricities_radius(eccentricities)
-    return filter(x -> eccentricities[x] == rad, keys(eccentricities))
+    return keys(filter(==(eccentricities_radius(eccentricities)), eccentricities))
 end
 function eccentricities_periphery(eccentricities)
-    diam = eccentricities_diameter(eccentricities)
-    return filter(x -> eccentricities[x] == diam, keys(eccentricities))
+    return keys(filter(==(eccentricities_diameter(eccentricities)), eccentricities))
 end
 eccentricities_radius(eccentricities) = minimum(eccentricities)
 eccentricities_diameter(eccentricities) = maximum(eccentricities)

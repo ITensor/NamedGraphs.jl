@@ -130,8 +130,9 @@ end
 
 # Breadth-first search from `source` that records distances in `dists` (`-1` for
 # vertices not yet reached) and, if given, the search tree in `parents`. The vertices
-# it reaches are left in `queue`, level by level. Each level is sorted before it is
-# expanded, as in `Graphs.bfs_parents`, so the tree is the one `Graphs.bfs_tree` gives.
+# it reaches are left in `queue`, level by level. With `parents`, each level is sorted
+# before it is expanded, as in `Graphs.bfs_parents`, so the tree is the one
+# `Graphs.bfs_tree` gives. The distances do not depend on the order.
 function bfs!(dists, queue, graph::AbstractGraph, source::Integer, parents = nothing)
     empty!(queue)
     push!(queue, source)
@@ -140,7 +141,7 @@ function bfs!(dists, queue, graph::AbstractGraph, source::Integer, parents = not
     head = 1
     level_end = 1
     while head <= length(queue)
-        if head > level_end
+        if !isnothing(parents) && head > level_end
             sort!(view(queue, head:length(queue)))
             level_end = length(queue)
         end

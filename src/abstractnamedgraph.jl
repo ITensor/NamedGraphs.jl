@@ -1282,17 +1282,27 @@ function Graphs.connected_components(graph::AbstractNamedGraph)
     end
 end
 
+function boundary_edges(graph::AbstractNamedGraph, subgraph_vertices; dir = :out)
+    codes = map(vertex -> encoded_vertex(graph, vertex), subgraph_vertices)
+    E = edgetype(graph)
+    return map(boundary_edges(encoded_graph(graph), codes; dir)) do e
+        return E(decoded_vertex(graph, src(e)), decoded_vertex(graph, dst(e)))
+    end
+end
+
 function Graphs.merge_vertices(
         graph::AbstractNamedGraph, merge_vertices; merged_vertex = first(merge_vertices)
     )
     merged_graph = copy(graph)
     add_vertex!(merged_graph, merged_vertex)
+    E = edgetype(graph)
     for vertex in merge_vertices
-        for e in incident_edges(graph, vertex; dir = :both)
-            merged_edge = rename_vertices(v -> v == vertex ? merged_vertex : v, e)
-            if src(merged_edge) ≠ dst(merged_edge)
-                add_edge!(merged_graph, merged_edge)
-            end
+        for neighbor in outneighbors(graph, vertex)
+            neighbor ≠ merged_vertex && add_edge!(merged_graph, E(merged_vertex, neighbor))
+        end
+        is_directed(graph) || continue
+        for neighbor in inneighbors(graph, vertex)
+            neighbor ≠ merged_vertex && add_edge!(merged_graph, E(neighbor, merged_vertex))
         end
     end
     for vertex in merge_vertices

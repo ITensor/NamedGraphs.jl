@@ -1,7 +1,7 @@
 using Dictionaries: Dictionary
 using Graphs.SimpleGraphs: AbstractSimpleGraph, SimpleDiGraph, SimpleGraph
 using Graphs: Graphs, AbstractGraph, IsDirected, add_edge!, add_vertex!, bfs_tree, dfs_tree,
-    dst, edgetype, has_edge, has_vertex, is_directed, outneighbors, rem_vertex!, src,
+    dst, edgetype, has_edge, has_vertex, is_directed, nv, outneighbors, rem_vertex!, src,
     vertices
 using SimpleTraits: SimpleTraits, @traitfn, Not
 
@@ -104,8 +104,15 @@ for T in (:NamedGraph, :NamedDiGraph)
             return true
         end
 
-        # Faster than the generic `similar_graph`, which adds the edges one at a time.
+        # Faster than the generic versions, which add the edges one at a time.
         similar_graph(graph::$T) = copy(graph)
+        similar_dataless_graph(graph::$T) = copy(graph)
+
+        function edge_subgraph_namedgraph(graph::$T, edgelist)
+            subgraph = similar_graph(graph, unique(vcat(src.(edgelist), dst.(edgelist))))
+            add_edges!(subgraph, Iterators.filter(e -> has_edge(graph, e), edgelist))
+            return subgraph
+        end
 
         # Built on the codes of `graph` rather than by name, so the vertices of the
         # tree are in code order.
@@ -278,13 +285,6 @@ directed_graph_type(::Type{<:NamedDiGraph{V}}) where {V} = NamedDiGraph{V}
 undirected_graph_type(::Type{<:NamedGraph{V}}) where {V} = NamedGraph{V}
 undirected_graph_type(::Type{<:NamedDiGraph{V}}) where {V} = NamedGraph{V}
 
-function edge_subgraph_namedgraph(graph::NamedDiGraph, edgelist)
-    vs = unique(vcat(src.(edgelist), dst.(edgelist)))
-    g = subgraph(graph, vs)
-    rem_edges!(g, setdiff(edges(g), edgelist))
-    return g
-end
-
 function directed_namedgraph(graph::NamedGraph)
     return NamedDiGraph(SimpleDiGraph(encoded_graph(graph)), graph.decoded_vertices)
 end
@@ -292,10 +292,9 @@ function undirected_namedgraph(graph::NamedDiGraph)
     return NamedGraph(SimpleGraph(encoded_graph(graph)), graph.decoded_vertices)
 end
 
-# Without a `spanning_tree` function, builds every tree in one pass over the codes of
-# `g` rather than one subgraph per connected component.
-function spanning_forest_namedgraph(::Nothing, g::NamedGraph)
-    parents = bfs_forest_parents(encoded_graph(g))
+# The forest on the vertices of `g` with an edge from each vertex to its parent in
+# `parents`, given by code, in which each root is its own parent.
+function forest_from_parents(g::NamedGraph, parents)
     neighbor_codes = [Int[] for _ in parents]
     for (code, parent_code) in pairs(parents)
         parent_code == code && continue
@@ -305,4 +304,17 @@ function spanning_forest_namedgraph(::Nothing, g::NamedGraph)
     foreach(sort!, neighbor_codes)
     nedges = count(((code, parent_code),) -> parent_code != code, pairs(parents))
     return NamedGraph(SimpleGraph(nedges, neighbor_codes), g.decoded_vertices)
+end
+
+# Without a `spanning_tree` function, builds every tree in one pass over the codes of
+# `g` rather than one subgraph per connected component.
+function spanning_forest_namedgraph(::Nothing, g::NamedGraph)
+    return forest_from_parents(g, bfs_forest_parents(encoded_graph(g)))
+end
+
+function spanning_tree(::BFS, g::NamedGraph; root_vertex = default_root_vertex(g))
+    parents = collect(vertices(encoded_graph(g)))
+    root = encoded_vertex(g, root_vertex)
+    bfs!(fill(-1, nv(g)), empty(parents), encoded_graph(g), root, parents)
+    return forest_from_parents(g, parents)
 end
