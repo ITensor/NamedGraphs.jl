@@ -119,14 +119,16 @@ its root in [`post_order_dfs_edges`](@ref) order and then back outwards.
 function forest_cover_edge_sequence(
         g::AbstractNamedGraph; root_vertex = default_root_vertex
     )
-    forests = forest_cover(g)
-    rv = edgetype(g)[]
-    for forest in forests
-        trees = [subgraph(forest, vs) for vs in connected_components(forest)]
-        for tree in trees
-            tree_edges = post_order_dfs_edges(tree, root_vertex(tree))
-            push!(rv, vcat(tree_edges, reverse(reverse.(tree_edges)))...)
+    edge_sequence = sizehint!(edgetype(g)[], 2 * ne(g))
+    for forest in forest_cover(g)
+        roots = if root_vertex === default_root_vertex
+            default_tree_roots(encoded_graph(forest))
+        else
+            trees = (subgraph(forest, vs) for vs in connected_components(forest))
+            (encoded_vertex(forest, root_vertex(tree)) for tree in trees)
         end
+        sweeps = tree_sweep_edges(encoded_graph(forest), roots)
+        append!(edge_sequence, (decoded_edge(forest, edge) for edge in sweeps))
     end
-    return rv
+    return edge_sequence
 end

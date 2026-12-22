@@ -4,7 +4,8 @@ using Dictionaries: Dictionary, Indices
 using Graphs.SimpleGraphs: SimpleDiGraph, SimpleEdge, SimpleGraph, binary_tree,
     cycle_digraph, cycle_graph, grid, path_digraph, path_graph
 using Graphs: AbstractGraph, add_edge!, add_vertex!, dst, edges, edgetype, has_edge,
-    inneighbors, is_cyclic, is_directed, ne, nv, outneighbors, rem_edge!, src, vertices
+    inneighbors, is_cyclic, is_directed, ne, nv, outneighbors, rem_edge!, rem_vertex!, src,
+    vertices
 using Logging: NullLogger, with_logger
 using NamedGraphs: NamedDiGraph, NamedEdge, NamedGraph, TreeGraph, add_edge, add_edges,
     add_edges!, all_edges, arrange_edge, arranged_edges, binary_arborescence, child_edges,
@@ -13,9 +14,9 @@ using NamedGraphs: NamedDiGraph, NamedEdge, NamedGraph, TreeGraph, add_edge, add
     has_leaf_neighbor, has_vertices, incident_edges, indegrees, is_arborescence,
     is_arranged, is_binary_arborescence, is_cycle_graph, is_ditree, is_edge_arranged,
     is_leaf_edge, is_leaf_vertex, is_path_graph, is_root_vertex, is_rooted, is_self_loop,
-    leaf_vertices, minimum_distance_to_leaves, named_path_digraph, named_path_graph,
-    next_nearest_neighbors, non_leaf_edges, outdegrees, permute_vertices, rem_edge,
-    rem_edges, rem_edges!, rename_vertices, root_vertex, similar_dataless_graph,
+    leaf_vertices, minimum_distance_to_leaves, named_grid, named_path_digraph,
+    named_path_graph, next_nearest_neighbors, non_leaf_edges, outdegrees, permute_vertices,
+    rem_edge, rem_edges, rem_edges!, rename_vertices, root_vertex, similar_dataless_graph,
     similar_graph, subgraph, tree_graph_node, undirected_graph, undirected_graph_type,
     vertextype, vertices_at_distance, ⊔
 using Test: @test, @test_broken, @test_deprecated, @test_throws, @testset
@@ -564,6 +565,13 @@ using Test: @test, @test_broken, @test_deprecated, @test_throws, @testset
         [NamedEdge(2, 1), NamedEdge(1, 2)]
     @test forest_cover_edge_sequence(g; root_vertex = (g) -> 2) ==
         [NamedEdge(1, 2), NamedEdge(2, 1)]
+    g = named_grid((5, 4))
+    rem_vertex!(g, (2, 2))
+    sequence = forest_cover_edge_sequence(g)
+    @test sequence ==
+        forest_cover_edge_sequence(g; root_vertex = g -> default_root_vertex(g))
+    @test issetequal(sequence, [collect(edges(g)); reverse.(edges(g))])
+    @test length(sequence) == 2 * ne(g)
     @testset "arrange (deprecated)" begin
         @test_deprecated arrange_edge(NamedEdge(2, 1))
         with_logger(NullLogger()) do
