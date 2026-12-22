@@ -29,6 +29,8 @@ struct NoLeafSubgraphSearch
     marked::Vector{Bool}
     # The current edge set, used as a stack.
     current_edges::Vector{Int}
+    # `extensions[d]` holds the candidate edges for a set of `d` edges.
+    extensions::Vector{Vector{Int}}
     # Completed leaf-free edge sets (each a vector of edge indices).
     results::Vector{Vector{Int}}
 end
@@ -61,44 +63,46 @@ end
     return search
 end
 
-# ESU recursion. `extension` holds the candidate edges that may be added next (all with index
-# greater than `root`); `root` is the smallest edge index in the current set.
-function extend_subgraph!(search::NoLeafSubgraphSearch, extension, root)
+# ESU recursion. The first `n` entries of the extension of the current depth are the
+# candidate edges that may be added next (all with index greater than `root`); `root` is
+# the smallest edge index in the current set.
+function extend_subgraph!(search::NoLeafSubgraphSearch, n, root)
     # A non-empty set with no leaves is a valid generalized loop.
     if search.num_leaves[] == 0 && !isempty(search.current_edges)
         push!(search.results, copy(search.current_edges))
     end
-    length(search.current_edges) >= search.max_edges && return search
+    depth = length(search.current_edges)
+    depth >= search.max_edges && return search
     # Leaf prune: each added edge removes at most 2 leaves, so a set with more leaves than
     # twice the remaining edge budget can never become leaf-free in time.
-    remaining_budget = search.max_edges - length(search.current_edges)
+    remaining_budget = search.max_edges - depth
     search.num_leaves[] > 2 * remaining_budget && return search
 
-    newly_marked = Int[]
-    while !isempty(extension)
-        w = pop!(extension)
+    extension = search.extensions[depth]
+    child_extension = search.extensions[depth + 1]
+    @inbounds for k in n:-1:1
+        w = extension[k]
         # Candidates for the recursive call: the remaining siblings plus the exclusive
         # neighbours of `w` (neighbours not already marked, with index greater than `root`).
-        child_extension = copy(extension)
-        empty!(newly_marked)
-        @inbounds for u in search.edge_neighbours[w]
+        m = k - 1
+        copyto!(child_extension, 1, extension, 1, m)
+        for u in search.edge_neighbours[w]
             if u > root && !search.marked[u]
                 search.marked[u] = true
-                push!(child_extension, u)
-                push!(newly_marked, u)
+                child_extension[m += 1] = u
             end
         end
 
         apply_edge!(search, w)
         push!(search.current_edges, w)
-        extend_subgraph!(search, child_extension, root)
+        extend_subgraph!(search, m, root)
         pop!(search.current_edges)
         revert_edge!(search, w)
 
         # Unmark only the edges this `w` introduced; `w` itself stays marked so its siblings
         # do not re-queue it (the parent call unmarks `w`).
-        @inbounds for u in newly_marked
-            search.marked[u] = false
+        for i in k:m
+            search.marked[child_extension[i]] = false
         end
     end
     return search
@@ -147,43 +151,43 @@ function leafless_edge_induced_subgraphs(g::AbstractGraph, max_edges::Integer)
         unique!(edge_neighbours[i])
     end
 
+    depth = min(max_edges, num_edges)
     search = NoLeafSubgraphSearch(
         edge_src,
         edge_dst,
         edge_neighbours,
-        max_edges,
+        depth,
         zeros(Int, length(vertex_list)),
         Ref(0),
         falses(num_edges),
         Int[],
+        [Vector{Int}(undef, num_edges) for _ in 1:(depth + 1)],
         Vector{Int}[]
     )
 
     # Seed the search from each edge as a root, growing only towards larger edge indices so
     # that each connected edge set is generated exactly once (from its minimum edge).
-    newly_marked = Int[]
+    extension = first(search.extensions)
     for root in 1:num_edges
         apply_edge!(search, root)
         push!(search.current_edges, root)
         search.marked[root] = true
 
-        extension = Int[]
-        empty!(newly_marked)
+        n = 0
         @inbounds for u in edge_neighbours[root]
             if u > root && !search.marked[u]
                 search.marked[u] = true
-                push!(extension, u)
-                push!(newly_marked, u)
+                extension[n += 1] = u
             end
         end
 
-        extend_subgraph!(search, extension, root)
+        extend_subgraph!(search, n, root)
 
         pop!(search.current_edges)
         revert_edge!(search, root)
         search.marked[root] = false
-        @inbounds for u in newly_marked
-            search.marked[u] = false
+        @inbounds for k in 1:n
+            search.marked[extension[k]] = false
         end
     end
 
