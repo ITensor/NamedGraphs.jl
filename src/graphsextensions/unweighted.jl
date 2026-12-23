@@ -1,5 +1,5 @@
-using Graphs: Graphs, AbstractGraph, Edge, SimpleGraph, complete_graph, degree, is_directed,
-    is_tree, kruskal_mst, neighbors, nv, outneighbors, rem_edge!, vertices
+using Graphs: Graphs, AbstractGraph, Edge, SimpleGraph, complete_graph, degree, edgetype,
+    is_directed, is_tree, kruskal_mst, ne, neighbors, nv, outneighbors, rem_edge!, vertices
 
 # Shortest paths, eccentricities and Steiner trees of graphs with unit edge weights, by
 # breadth-first search rather than the Dijkstra search Graphs.jl uses for any weights.
@@ -120,10 +120,15 @@ end
 # depth-first tree (`root` for `root`, `0` for vertices it does not reach).
 function dfs_post_order(graph::AbstractGraph{T}, root::Integer) where {T}
     parents = zeros(T, nv(graph))
-    next = ones(Int, nv(graph))
-    order = T[]
+    order = dfs_post_order!(T[], parents, ones(Int, nv(graph)), graph, root)
+    return order, parents
+end
+
+# `dfs_post_order` appending to `order`, with `parents` and `next` reused across calls
+# from roots in different components.
+function dfs_post_order!(order, parents, next, graph::AbstractGraph, root::Integer)
     parents[root] = root
-    stack = T[root]
+    stack = [root]
     while !isempty(stack)
         u = stack[end]
         ns = outneighbors(graph, u)
@@ -140,7 +145,39 @@ function dfs_post_order(graph::AbstractGraph{T}, root::Integer) where {T}
             push!(order, u)
         end
     end
-    return order, parents
+    return order
+end
+
+# The root `default_root_vertex` picks for each tree of `forest`, in the order of the
+# trees' first vertices: the vertex farthest from the vertex farthest from the first one.
+function default_tree_roots(forest::AbstractGraph)
+    dists, queue, reached = fill(-1, nv(forest)), Int[], falses(nv(forest))
+    roots = Int[]
+    for s in vertices(forest)
+        reached[s] && continue
+        farthest = bfs_farthest!(dists, queue, forest, s)
+        reached[queue] .= true
+        push!(roots, bfs_farthest!(dists, queue, forest, farthest))
+    end
+    return roots
+end
+
+# The edges of the trees of `forest`, each swept inwards to its root in depth-first
+# post-order and then back outwards. The trees are taken in the order of `roots`,
+# skipping a root whose tree was already swept.
+function tree_sweep_edges(forest::AbstractGraph, roots)
+    E = edgetype(forest)
+    parents, next, order = zeros(Int, nv(forest)), ones(Int, nv(forest)), Int[]
+    sweeps = sizehint!(E[], 2 * ne(forest))
+    for root in roots
+        iszero(parents[root]) || continue
+        dfs_post_order!(empty!(order), parents, next, forest, root)
+        pop!(order)
+        inwards = length(sweeps) .+ (1:length(order))
+        append!(sweeps, (E(code, parents[code]) for code in order))
+        append!(sweeps, (reverse(sweeps[k]) for k in reverse(inwards)))
+    end
+    return sweeps
 end
 
 # Breadth-first search from `source` that records distances in `dists` (`-1` for
