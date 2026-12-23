@@ -3,7 +3,7 @@ using Graphs: AbstractGraph, dst, edgetype, inneighbors, nv, outneighbors, src
 
 # https://en.wikipedia.org/wiki/Boundary_(graph_theory)
 """
-    boundary_edges(graph::AbstractGraph, subgraph_vertices; dir=:out)
+    boundary_edges(graph, subgraph_vertices; dir=:out)
 
 The edges of `graph` with one endpoint in `subgraph_vertices` and the other
 outside of it. `dir` orients the returned edges as in [`incident_edges`](@ref),
@@ -22,6 +22,10 @@ julia> issetequal(es, [NamedEdge((1, 1) => (2, 1)), NamedEdge((1, 2) => (2, 2))]
 true
 ```
 """
+function boundary_edges end
+
+# Rarely called, since `AbstractSimpleGraph` and `AbstractNamedGraph` have specialized
+# methods. Kept for backwards compatibility with other graph types.
 function boundary_edges(graph::AbstractGraph, subgraph_vertices; dir = :out)
     E = edgetype(graph)
     subgraph_vertices_set = Set(subgraph_vertices)
