@@ -1276,7 +1276,7 @@ function Graphs.adjacency_matrix(graph::AbstractNamedGraph)
 end
 
 function Graphs.connected_components(graph::AbstractNamedGraph)
-    encoded_connected_components = connected_components(encoded_graph(graph))
+    encoded_connected_components = connected_components_codes(encoded_graph(graph))
     return map(encoded_connected_components) do encoded_connected_component
         return map(c -> decoded_vertex(graph, c), encoded_connected_component)
     end

@@ -687,3 +687,29 @@ function random_bfs_tree(g::AbstractGraph, s; maxiter = 1000 * (nv(g) + ne(g)))
     end
     return g_out
 end
+
+# `Graphs.connected_components`, grouping the vertices by component label without the
+# `Dict` it uses.
+function connected_components_codes(graph::AbstractGraph{T}) where {T}
+    component = zeros(Int, nv(graph))
+    stack = T[]
+    ncomponents = 0
+    for v in vertices(graph)
+        iszero(component[v]) || continue
+        ncomponents += 1
+        component[v] = ncomponents
+        push!(stack, v)
+        while !isempty(stack)
+            for w in all_neighbors(graph, pop!(stack))
+                iszero(component[w]) || continue
+                component[w] = ncomponents
+                push!(stack, w)
+            end
+        end
+    end
+    components = [T[] for _ in 1:ncomponents]
+    for (v, c) in enumerate(component)
+        push!(components[c], v)
+    end
+    return components
+end

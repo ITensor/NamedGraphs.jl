@@ -1,5 +1,6 @@
-using Graphs: Graphs, AbstractGraph, Edge, SimpleGraph, complete_graph, degree, edgetype,
-    is_directed, is_tree, kruskal_mst, ne, neighbors, nv, outneighbors, rem_edge!, vertices
+using Graphs: Graphs, AbstractGraph, Edge, SimpleGraph, complete_graph, degree, edges,
+    edgetype, is_directed, is_tree, kruskal_mst, ne, neighbors, nv, outneighbors, rem_edge!,
+    vertices
 
 # Shortest paths, eccentricities and Steiner trees of graphs with unit edge weights, by
 # breadth-first search rather than the Dijkstra search Graphs.jl uses for any weights.
@@ -69,24 +70,44 @@ function tree_center(tree::AbstractGraph{T}) where {T}
     return sort!(unique!([path[d ÷ 2 + 1], path[(d + 1) ÷ 2 + 1]]))
 end
 
-# `Graphs.steiner_tree` with breadth-first searches from the terminals in place of its
-# Dijkstra searches.
-function unweighted_steiner_tree(
+# The edges of `Graphs.steiner_tree`, in the same order, with breadth-first searches from
+# the terminals in place of its Dijkstra searches.
+function unweighted_steiner_tree_edges(
         graph::AbstractGraph{T},
         terminals::Vector{<:Integer}
     ) where {T}
-    length(terminals) == 0 && return SimpleGraph{T}()
-    length(terminals) == 1 && return SimpleGraph{T}(first(terminals))
     terminals = unique!(T.(terminals))
     nterminals = length(terminals)
-    parents = Matrix{T}(undef, nv(graph), nterminals)
-    terminal_dists = Matrix{Int}(undef, nterminals, nterminals)
-    for (i, terminal) in enumerate(terminals)
-        parents_i, dists_i = bfs_parents_and_dists(graph, terminal)
-        all(t -> dists_i[t] < typemax(Int), terminals) ||
+    nterminals <= 1 && return Edge{T}[]
+    terminal_index = zeros(Int, nv(graph))
+    terminal_index[terminals] = eachindex(terminals)
+    # Only the paths from each terminal to the later ones are used, so each search stops
+    # once it reaches them.
+    parents = zeros(T, nv(graph), nterminals - 1)
+    terminal_dists = zeros(Int, nterminals, nterminals)
+    dists, queue = Vector{Int}(undef, nv(graph)), T[]
+    for i in 1:(nterminals - 1)
+        source = terminals[i]
+        parents[source, i], dists[source] = source, 0
+        empty!(queue)
+        push!(queue, source)
+        head, nfound = 1, 0
+        while head <= length(queue) && nfound < nterminals - i
+            u = queue[head]
+            head += 1
+            for w in outneighbors(graph, u)
+                iszero(parents[w, i]) || continue
+                parents[w, i], dists[w] = u, dists[u] + 1
+                push!(queue, w)
+                j = terminal_index[w]
+                if j > i
+                    terminal_dists[i, j] = terminal_dists[j, i] = dists[w]
+                    nfound += 1
+                end
+            end
+        end
+        nfound == nterminals - i ||
             throw(ArgumentError("The terminals of a Steiner tree must be connected."))
-        parents[:, i] = parents_i
-        terminal_dists[:, i] = dists_i[terminals]
     end
     # Join the terminals by a minimum spanning tree of their distances, and replace each
     # of its edges by a shortest path.
@@ -100,10 +121,16 @@ function unweighted_steiner_tree(
             t = t_next
         end
     end
+    # Number the vertices of the paths `1:n` in increasing order, which keeps the order of
+    # the edges and so the tree `kruskal_mst` picks.
+    path_vertices = sort!(unique!([v for e in paths for v in (src(e), dst(e))]))
+    labels = zeros(T, nv(graph))
+    labels[path_vertices] = eachindex(path_vertices)
+    paths = map(e -> Edge{T}(labels[src(e)], labels[dst(e)]), paths)
     tree = SimpleGraph(kruskal_mst(SimpleGraph(paths)))
     # Prune the branches that end in a vertex other than a terminal.
     is_terminal = falses(nv(tree))
-    is_terminal[terminals] .= true
+    is_terminal[labels[terminals]] .= true
     leaves = [v for v in vertices(tree) if degree(tree, v) == 1 && !is_terminal[v]]
     while !isempty(leaves)
         leaf = pop!(leaves)
@@ -112,7 +139,7 @@ function unweighted_steiner_tree(
             degree(tree, v) == 1 && !is_terminal[v] && push!(leaves, v)
         end
     end
-    return tree
+    return [Edge{T}(path_vertices[src(e)], path_vertices[dst(e)]) for e in edges(tree)]
 end
 
 # The vertices reachable from `root` in depth-first post-order, visiting the

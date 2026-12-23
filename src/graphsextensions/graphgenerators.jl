@@ -37,6 +37,33 @@ function comb_tree(tooth_lengths::Vector{<:Integer})
     return graph
 end
 
+# `Graphs.grid`, building each sorted list of neighbors directly rather than adding the
+# edges one at a time.
+function simple_grid(dims::Tuple{Vararg{Integer}}; periodic::Bool = false)
+    strides = cumprod((1, Base.front(dims)...))
+    fadjlist = map(CartesianIndices(dims)) do I
+        v = LinearIndices(dims)[I]
+        neighbors = sizehint!(Int[], 2 * length(dims))
+        for k in reverse(eachindex(dims))
+            if I[k] > 1
+                push!(neighbors, v - strides[k])
+            elseif periodic && dims[k] > 2
+                push!(neighbors, v + (dims[k] - 1) * strides[k])
+            end
+        end
+        for k in eachindex(dims)
+            if I[k] < dims[k]
+                push!(neighbors, v + strides[k])
+            elseif periodic && dims[k] > 2
+                push!(neighbors, v - (dims[k] - 1) * strides[k])
+            end
+        end
+        # Only the wrapped neighbors can be out of order.
+        return periodic ? sort!(neighbors) : neighbors
+    end
+    return SimpleGraph(sum(length, fadjlist; init = 0) ÷ 2, vec(fadjlist))
+end
+
 # TODO: More efficient implementation based
 # on the implementation of `binary_tree`.
 function binary_arborescence(k::Integer)

@@ -1,6 +1,7 @@
+using Dictionaries: Dictionary
 using Graphs.SimpleGraphs: AbstractSimpleGraph
-using Graphs: IsDirected, bfs_tree, binary_tree, cycle_graph, grid, inneighbors,
-    merge_vertices, nv, path_digraph, path_graph, rem_vertex!, rem_vertices!
+using Graphs: IsDirected, bfs_tree, binary_tree, cycle_graph, inneighbors, merge_vertices,
+    nv, path_digraph, path_graph, rem_vertex!, rem_vertices!
 using SimpleTraits: SimpleTraits, @traitfn, Not
 
 ## TODO: Bring this back in some form?
@@ -154,14 +155,15 @@ julia> collect(edges(g))
  (1, 2) => (2, 2)
 ```
 """
-function named_grid(dim::Integer; kwargs...)
-    simple_graph = grid((dim,); kwargs...)
-    return NamedGraph(simple_graph)
-end
+named_grid(dim::Integer; kwargs...) = NamedGraph(simple_grid((dim,); kwargs...))
 
 function named_grid(dims; kwargs...)
-    simple_graph = grid(dims; kwargs...)
-    return NamedGraph(simple_graph, Tuple.(CartesianIndices(Tuple(dims))))
+    vertices = vec(Tuple.(CartesianIndices(Tuple(dims))))
+    # The grid is new, so the graph can own it rather than copy it.
+    return NamedGraph{eltype(vertices)}(
+        simple_grid(Tuple(dims); kwargs...), vertices,
+        Dictionary(copy(vertices), eachindex(vertices))
+    )
 end
 
 """

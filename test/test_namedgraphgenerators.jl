@@ -1,8 +1,8 @@
-using Graphs: a_star, add_edge!, add_vertex!, degree, dst, edges, edgetype, has_edge,
+using Graphs: a_star, add_edge!, add_vertex!, degree, dst, edges, edgetype, grid, has_edge,
     has_vertex, is_directed, ne, neighbors, nv, rem_edge!, rem_vertex!, src, vertices
-using NamedGraphs: NamedEdge, NamedGridGraph, decoded_vertex, encoded_vertex, grid_ndims,
-    grid_size, is_cycle_graph, is_directed_grid, ishypertorus, named_binary_tree,
-    named_cycle_graph, named_grid, named_hexagonal_lattice_graph,
+using NamedGraphs: NamedEdge, NamedGridGraph, decoded_vertex, encoded_graph, encoded_vertex,
+    grid_ndims, grid_size, is_cycle_graph, is_directed_grid, ishypertorus,
+    named_binary_tree, named_cycle_graph, named_grid, named_hexagonal_lattice_graph,
     named_triangular_lattice_graph, vertextype
 using Test: @test, @test_throws, @testset
 
@@ -188,4 +188,15 @@ end
     @test nv(g) == length(vertices(g)) == 9
     @test ne(g) == length(edges(g)) == 18
     @test all(v -> degree(g, v) == 2 * grid_ndims(g), vertices(g))
+end
+
+@testset "named_grid matches Graphs.grid" begin
+    for dims in ((5,), (1, 3), (2, 2), (4, 3), (3, 4, 2), (3, 0)), periodic in (false, true)
+        g = named_grid(dims; periodic)
+        simple_graph = grid(collect(dims); periodic)
+        @test encoded_graph(g) == simple_graph
+        @test collect(vertices(g)) == vec(Tuple.(CartesianIndices(dims)))
+        @test ne(g) == ne(simple_graph)
+    end
+    @test encoded_graph(named_grid(4; periodic = true)) == grid([4]; periodic = true)
 end
