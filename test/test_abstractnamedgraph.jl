@@ -394,6 +394,7 @@ end
     end
     @test isempty(a_star(NamedGraph(["a", "b"]), "a", "b"))
     @test_throws ArgumentError steiner_tree(NamedGraph(["a", "b"]), ["a", "b"])
+    @test nv(steiner_tree(named_grid((3, 3)), [(2, 2), (2, 2)])) == 0
 end
 
 @testset "NamedGraph copy, membership and subgraphs" begin

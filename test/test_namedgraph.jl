@@ -12,12 +12,12 @@ using Graphs: AbstractGraph, Edge, a_star, add_edge!, add_vertex!, adjacency_mat
     topological_sort_by_dfs, vertices, yen_k_shortest_paths, Δ, δ
 using GraphsFlows: GraphsFlows
 using NamedGraphs: AbstractNamedEdge, NamedDiGraph, NamedEdge, NamedGraph, Vertices,
-    boundary_edges, boundary_vertices, convert_vertextype, degrees, dijkstra_mst,
-    dijkstra_parents, dijkstra_tree, eccentricities, edge_subgraph, encoded_graph,
-    has_vertices, incident_edges, indegrees, inner_boundary_vertices, mincut_partitions,
-    named_binary_tree, named_grid, named_hexagonal_lattice_graph, named_path_graph,
-    outdegrees, outer_boundary_vertices, permute_vertices, rename_vertices, subgraph,
-    symrcm_perm, symrcm_permute, vertextype, ⊔
+    boundary_edges, boundary_vertices, convert_vertextype, decoded_vertex, degrees,
+    dijkstra_mst, dijkstra_parents, dijkstra_tree, eccentricities, edge_subgraph,
+    encoded_graph, has_vertices, incident_edges, indegrees, inner_boundary_vertices,
+    mincut_partitions, named_binary_tree, named_grid, named_hexagonal_lattice_graph,
+    named_path_graph, outdegrees, outer_boundary_vertices, permute_vertices,
+    rename_vertices, subgraph, symrcm_perm, symrcm_permute, vertextype, ⊔
 using SymRCM: SymRCM
 using Test: @test, @test_broken, @test_throws, @testset
 
@@ -505,6 +505,16 @@ end
         @test length(cc[2]) == nv(g2)
         @test issetequal(cc[1], map(v -> (v, 1), vertices(g1)))
         @test issetequal(cc[2], map(v -> (v, 2), vertices(g2)))
+
+        # Same components, in the same order, as `Graphs.connected_components`.
+        for g in (NamedGraph(SimpleGraph(8)), NamedDiGraph(SimpleDiGraph(8)))
+            add_edge!(g, 6 => 2)
+            add_edge!(g, 8 => 3)
+            rem_vertex!(g, 1)
+            encoded_cc = connected_components(encoded_graph(g))
+            @test connected_components(g) ==
+                map(c -> map(code -> decoded_vertex(g, code), c), encoded_cc)
+        end
     end
     @testset "incident_edges" begin
         g = grid((3, 3))
