@@ -274,6 +274,17 @@ end
         @test degrees(g, Indices(["B", "C"])) == Dictionary(["B", "C"], [2, 1])
         @test indegrees(g) == Dictionary(vertices(g), [0, 1, 1, 0])
         @test outdegrees(g) == Dictionary(vertices(g), [1, 1, 0, 0])
+        for G in (NamedGraph, NamedDiGraph)
+            g′ = G(["A", "B", "C", "D"])
+            for e in ["A" => "B", "B" => "C", "B" => "B", "D" => "B"]
+                add_edge!(g′, e)
+            end
+            rem_vertex!(g′, "A")
+            for (fs, f) in
+                ((degrees, degree), (indegrees, indegree), (outdegrees, outdegree))
+                @test fs(g′) == map(v -> f(g′, v), vertices(g′))
+            end
+        end
 
         h = degree_histogram(g)
         @test h[0] == 1

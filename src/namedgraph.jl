@@ -1,8 +1,8 @@
 using Dictionaries: Dictionary
 using Graphs.SimpleGraphs: AbstractSimpleGraph, SimpleDiGraph, SimpleGraph
-using Graphs: Graphs, AbstractGraph, IsDirected, add_edge!, add_vertex!, bfs_tree, dfs_tree,
-    dst, edges, edgetype, has_edge, has_vertex, is_directed, ne, nv, outneighbors,
-    rem_edge!, rem_vertex!, src, vertices
+using Graphs: Graphs, AbstractGraph, IsDirected, add_edge!, add_vertex!, bfs_tree, degree,
+    dfs_tree, dst, edges, edgetype, has_edge, has_vertex, indegree, is_directed, ne, nv,
+    outdegree, outneighbors, rem_edge!, rem_vertex!, src, vertices
 using SimpleTraits: SimpleTraits, @traitfn, Not
 
 to_vertices(graph, vertices) = _to_vertices(graph, vertices)
@@ -78,6 +78,21 @@ for T in (:NamedGraph, :NamedDiGraph)
 
         Graphs.vertices(graph::$T) = keys(graph.encoded_vertices)
         Graphs.has_vertex(graph::$T, vertex) = haskey(graph.encoded_vertices, vertex)
+
+        # The values of `encoded_vertices` are the codes, so mapping over it gives the
+        # degrees keyed by vertex without looking up any vertex.
+        function degrees(graph::$T)
+            return map(code -> degree(encoded_graph(graph), code), graph.encoded_vertices)
+        end
+        function indegrees(graph::$T)
+            return map(code -> indegree(encoded_graph(graph), code), graph.encoded_vertices)
+        end
+        function outdegrees(graph::$T)
+            return map(
+                code -> outdegree(encoded_graph(graph), code),
+                graph.encoded_vertices
+            )
+        end
 
         function Graphs.add_vertex!(graph::$T, vertex)
             has_vertex(graph, vertex) && return false
