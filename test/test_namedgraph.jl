@@ -1,6 +1,6 @@
 using Dictionaries: Dictionary, Indices
 using Graphs.SimpleGraphs: SimpleDiGraph, SimpleEdge, SimpleGraph
-using Graphs: Edge, a_star, add_edge!, add_vertex!, adjacency_matrix,
+using Graphs: AbstractGraph, Edge, a_star, add_edge!, add_vertex!, adjacency_matrix,
     bellman_ford_shortest_paths, bfs_parents, bfs_tree, boruvka_mst, center,
     common_neighbors, connected_components, degree, degree_histogram,
     desopo_pape_shortest_paths, dfs_parents, dfs_tree, diameter, dijkstra_shortest_paths,
@@ -274,6 +274,17 @@ end
         @test degrees(g, Indices(["B", "C"])) == Dictionary(["B", "C"], [2, 1])
         @test indegrees(g) == Dictionary(vertices(g), [0, 1, 1, 0])
         @test outdegrees(g) == Dictionary(vertices(g), [1, 1, 0, 0])
+        for G in (NamedGraph, NamedDiGraph)
+            g′ = G(["A", "B", "C", "D"])
+            for e in ["A" => "B", "B" => "C", "B" => "B", "D" => "B"]
+                add_edge!(g′, e)
+            end
+            rem_vertex!(g′, "A")
+            for (fs, f) in
+                ((degrees, degree), (indegrees, indegree), (outdegrees, outdegree))
+                @test fs(g′) == map(v -> f(g′, v), vertices(g′))
+            end
+        end
 
         h = degree_histogram(g)
         @test h[0] == 1
@@ -736,6 +747,19 @@ end
         @test issetequal(outer_boundary_vertices(g, ["a", "b"]), ["d"])
         @test issetequal(outer_boundary_vertices(g, ["a", "b"]; dir = :in), ["c"])
         @test issetequal(outer_boundary_vertices(g, ["a", "b"]; dir = :both), ["c", "d"])
+
+        # The method for integer graphs gives the edges of the generic one.
+        for g in (SimpleGraph(5), SimpleDiGraph(5))
+            for e in [1 => 2, 3 => 2, 2 => 4, 2 => 2, 4 => 1, 5 => 3]
+                add_edge!(g, e)
+            end
+            for vs in ([1, 2], Set([2, 4]), [2, 1, 2]), dir in (:out, :in, :both)
+                es = boundary_edges(g, vs; dir)
+                generic_es = invoke(boundary_edges, Tuple{AbstractGraph, Any}, g, vs; dir)
+                @test issetequal(es, generic_es)
+                @test length(es) == length(generic_es)
+            end
+        end
     end
     @testset "union" begin
         g1 = NamedGraph(["a", "b", "c"])

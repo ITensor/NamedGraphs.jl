@@ -1,8 +1,9 @@
-using Graphs: AbstractGraph, dst, src
+using Graphs.SimpleGraphs: AbstractSimpleGraph
+using Graphs: AbstractGraph, dst, edgetype, inneighbors, nv, outneighbors, src
 
 # https://en.wikipedia.org/wiki/Boundary_(graph_theory)
 """
-    boundary_edges(graph::AbstractGraph, subgraph_vertices; dir=:out)
+    boundary_edges(graph, subgraph_vertices; dir=:out)
 
 The edges of `graph` with one endpoint in `subgraph_vertices` and the other
 outside of it. `dir` orients the returned edges as in [`incident_edges`](@ref),
@@ -21,6 +22,10 @@ julia> issetequal(es, [NamedEdge((1, 1) => (2, 1)), NamedEdge((1, 2) => (2, 2))]
 true
 ```
 """
+function boundary_edges end
+
+# Rarely called, since `AbstractSimpleGraph` and `AbstractNamedGraph` have specialized
+# methods. Kept for backwards compatibility with other graph types.
 function boundary_edges(graph::AbstractGraph, subgraph_vertices; dir = :out)
     E = edgetype(graph)
     subgraph_vertices_set = Set(subgraph_vertices)
@@ -29,6 +34,31 @@ function boundary_edges(graph::AbstractGraph, subgraph_vertices; dir = :out)
         for e in incident_edges(graph, subgraph_vertex; dir)
             if src(e) ∉ subgraph_vertices_set || dst(e) ∉ subgraph_vertices_set
                 push!(boundary_es, e)
+            end
+        end
+    end
+    return boundary_es
+end
+
+function boundary_edges(graph::AbstractSimpleGraph, subgraph_vertices; dir = :out)
+    dir in (:out, :in, :both) || error("dir = $dir not supported.")
+    inside, visited = falses(nv(graph)), falses(nv(graph))
+    for vertex in subgraph_vertices
+        inside[vertex] = true
+    end
+    E = edgetype(graph)
+    boundary_es = Vector{E}()
+    for vertex in subgraph_vertices
+        visited[vertex] && continue
+        visited[vertex] = true
+        if dir ≠ :in
+            for neighbor in outneighbors(graph, vertex)
+                inside[neighbor] || push!(boundary_es, E(vertex, neighbor))
+            end
+        end
+        if dir ≠ :out
+            for neighbor in inneighbors(graph, vertex)
+                inside[neighbor] || push!(boundary_es, E(neighbor, vertex))
             end
         end
     end
