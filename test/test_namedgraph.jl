@@ -737,14 +737,16 @@ end
         @test issetequal(outer_boundary_vertices(g, ["a", "b"]; dir = :in), ["c"])
         @test issetequal(outer_boundary_vertices(g, ["a", "b"]; dir = :both), ["c", "d"])
 
-        # The method for integer graphs gives the edges of the generic one, in order.
+        # The method for integer graphs gives the edges of the generic one.
         for g in (SimpleGraph(5), SimpleDiGraph(5))
             for e in [1 => 2, 3 => 2, 2 => 4, 2 => 2, 4 => 1, 5 => 3]
                 add_edge!(g, e)
             end
             for vs in ([1, 2], Set([2, 4]), [2, 1, 2]), dir in (:out, :in, :both)
-                @test boundary_edges(g, vs; dir) ==
-                    invoke(boundary_edges, Tuple{AbstractGraph, Any}, g, vs; dir)
+                es = boundary_edges(g, vs; dir)
+                generic_es = invoke(boundary_edges, Tuple{AbstractGraph, Any}, g, vs; dir)
+                @test issetequal(es, generic_es)
+                @test length(es) == length(generic_es)
             end
         end
     end

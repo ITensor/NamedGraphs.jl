@@ -38,15 +38,15 @@ end
 
 function boundary_edges(graph::AbstractSimpleGraph, subgraph_vertices; dir = :out)
     dir in (:out, :in, :both) || error("dir = $dir not supported.")
-    # The set is iterated so the edges come in the same order as from the generic method.
-    subgraph_vertices_set = Set(subgraph_vertices)
-    inside = falses(nv(graph))
-    for vertex in subgraph_vertices_set
+    inside, visited = falses(nv(graph)), falses(nv(graph))
+    for vertex in subgraph_vertices
         inside[vertex] = true
     end
     E = edgetype(graph)
     boundary_es = Vector{E}()
-    for vertex in subgraph_vertices_set
+    for vertex in subgraph_vertices
+        visited[vertex] && continue
+        visited[vertex] = true
         if dir ≠ :in
             for neighbor in outneighbors(graph, vertex)
                 inside[neighbor] || push!(boundary_es, E(vertex, neighbor))
