@@ -1,6 +1,6 @@
 using Dictionaries: Dictionary, Indices
 using Graphs.SimpleGraphs: SimpleDiGraph, SimpleEdge, SimpleGraph
-using Graphs: Edge, a_star, add_edge!, add_vertex!, adjacency_matrix,
+using Graphs: AbstractGraph, Edge, a_star, add_edge!, add_vertex!, adjacency_matrix,
     bellman_ford_shortest_paths, bfs_parents, bfs_tree, boruvka_mst, center,
     common_neighbors, connected_components, degree, degree_histogram,
     desopo_pape_shortest_paths, dfs_parents, dfs_tree, diameter, dijkstra_shortest_paths,
@@ -736,6 +736,17 @@ end
         @test issetequal(outer_boundary_vertices(g, ["a", "b"]), ["d"])
         @test issetequal(outer_boundary_vertices(g, ["a", "b"]; dir = :in), ["c"])
         @test issetequal(outer_boundary_vertices(g, ["a", "b"]; dir = :both), ["c", "d"])
+
+        # The method for integer graphs gives the edges of the generic one, in order.
+        for g in (SimpleGraph(5), SimpleDiGraph(5))
+            for e in [1 => 2, 3 => 2, 2 => 4, 2 => 2, 4 => 1, 5 => 3]
+                add_edge!(g, e)
+            end
+            for vs in ([1, 2], Set([2, 4]), [2, 1, 2]), dir in (:out, :in, :both)
+                @test boundary_edges(g, vs; dir) ==
+                    invoke(boundary_edges, Tuple{AbstractGraph, Any}, g, vs; dir)
+            end
+        end
     end
     @testset "union" begin
         g1 = NamedGraph(["a", "b", "c"])
