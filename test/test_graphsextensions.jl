@@ -9,9 +9,9 @@ using Graphs: AbstractGraph, add_edge!, add_vertex!, dst, edges, edgetype, has_e
 using Logging: NullLogger, with_logger
 using NamedGraphs: NamedDiGraph, NamedEdge, NamedGraph, TreeGraph, add_edge, add_edges,
     add_edges!, all_edges, arrange_edge, arranged_edges, binary_arborescence, child_edges,
-    child_vertices, convert_vertextype, degrees, directed_graph, directed_graph_type,
-    disjoint_union, distance_to_leaves, forest_cover_edge_sequence, has_edges,
-    has_leaf_neighbor, has_vertices, incident_edges, indegrees, is_arborescence,
+    child_vertices, convert_vertextype, default_root_vertex, degrees, directed_graph,
+    directed_graph_type, disjoint_union, distance_to_leaves, forest_cover_edge_sequence,
+    has_edges, has_leaf_neighbor, has_vertices, incident_edges, indegrees, is_arborescence,
     is_arranged, is_binary_arborescence, is_cycle_graph, is_ditree, is_edge_arranged,
     is_leaf_edge, is_leaf_vertex, is_path_graph, is_root_vertex, is_rooted, is_self_loop,
     leaf_vertices, minimum_distance_to_leaves, named_grid, named_path_digraph,
